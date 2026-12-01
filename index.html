@@ -1907,10 +1907,21 @@
       const openedMidiInputs = new WeakSet();
 
       function setConnection(state, label, sub, retryable) {
+        const canRetry = Boolean(retryable);
+        // The one-second port poll must not rewrite the live region (or make
+        // VoiceOver repeat the same sentence) when nothing has changed.
+        if (
+          connectionEl.dataset.state === state &&
+          statusLabelEl.textContent === label &&
+          statusSubEl.textContent === sub &&
+          connectionRetryable === canRetry
+        ) {
+          return;
+        }
         connectionEl.dataset.state = state;
         statusLabelEl.textContent = label;
         statusSubEl.textContent = sub;
-        connectionRetryable = Boolean(retryable);
+        connectionRetryable = canRetry;
         connectionEl.classList.toggle("is-retryable", connectionRetryable);
         if (connectionRetryable) {
           connectionEl.tabIndex = 0;
@@ -2210,10 +2221,18 @@
       });
 
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) rescanMidiInputs();
+        if (document.hidden) {
+          // iOS may keep the page alive while another app is in front; do not
+          // leave a key glowing (or a note sounding in the app's state) after
+          // the user comes back.
+          clearHeldNotes();
+          return;
+        }
+        rescanMidiInputs();
       });
       window.addEventListener("focus", rescanMidiInputs);
       window.addEventListener("pageshow", rescanMidiInputs);
+      window.addEventListener("pagehide", clearHeldNotes);
 
       window.addEventListener("blur", clearHeldNotes);
 
