@@ -1901,6 +1901,10 @@
       let midiAccess = null;
       let connectionRetryable = false;
       let permissionHintTimer = 0;
+      let midiPollTimer = 0;
+      let midiRequestInFlight = false;
+      let lastMidiRescanAt = 0;
+      const openedMidiInputs = new WeakSet();
 
       function setConnection(state, label, sub, retryable) {
         connectionEl.dataset.state = state;
@@ -1924,21 +1928,68 @@
         return cleaned.length > 24 ? cleaned.slice(0, 23) + "…" : cleaned;
       }
 
+      // iOS wrappers can expose MIDIInputMap, a plain array, or a delayed
+      // CoreMIDI bridge. Read all three shapes defensively.
+      function getMidiInputs() {
+        if (!midiAccess || !midiAccess.inputs) return [];
+        const collection = midiAccess.inputs;
+        let list = [];
+        if (typeof collection.values === "function") {
+          list = Array.from(collection.values());
+        } else if (Array.isArray(collection)) {
+          list = collection.slice();
+        } else if (typeof collection.length === "number") {
+          list = Array.from(collection);
+        }
+        return list.filter((input) => input && (!input.type || input.type === "input"));
+      }
+
+      function prepareMidiInput(input) {
+        if (!input) return;
+        // Bind before opening: some iOS bridges only deliver messages after
+        // onmidimessage is present, and opening is asynchronous.
+        input.onmidimessage = handleMidiMessage;
+        if (typeof input.open === "function" && !openedMidiInputs.has(input)) {
+          if (!input.connection || input.connection === "closed") {
+            openedMidiInputs.add(input);
+            try {
+              const opening = input.open();
+              if (opening && typeof opening.catch === "function") {
+                opening.catch(() => openedMidiInputs.delete(input));
+              }
+            } catch (error) {
+              openedMidiInputs.delete(input);
+            }
+          }
+        }
+      }
+
+      function startMidiPolling() {
+        if (midiPollTimer) return;
+        // The iOS Bluetooth bridge may attach ports after requestMIDIAccess()
+        // has already resolved. Keep a light scan alive; it is cheap.
+        midiPollTimer = window.setInterval(() => {
+          if (midiAccess) refreshMidiStatus();
+        }, 1000);
+      }
+
+      function isBluetoothInput(input) {
+        return /蓝牙|bluetooth|midi[\s_-]*over[\s_-]*ble|\bble\b/i.test(
+          `${input.manufacturer || ""} ${input.name || ""}`
+        );
+      }
+
       function refreshMidiStatus() {
         if (!midiAccess) return;
-        const inputs = Array.from(midiAccess.inputs.values());
-        const connectedInputs = inputs.filter((input) => input.state === "connected");
+        const inputs = getMidiInputs();
+        inputs.forEach(prepareMidiInput);
 
-        connectedInputs.forEach((input) => {
-          input.onmidimessage = handleMidiMessage;
-        });
-
-        if (!connectedInputs.length) {
+        if (!inputs.length) {
           setConnection(
             "waiting",
             "等待连接琴键",
             "请开启 KDP120 蓝牙或连接 USB",
-            false
+            true
           );
           return;
         }
@@ -1946,7 +1997,7 @@
         const isKawai = (input) => /kawai|kdp[\s_-]*120/i.test(
           `${input.manufacturer || ""} ${input.name || ""}`
         );
-        const kawaiInput = connectedInputs.find(isKawai);
+        const kawaiInput = inputs.find(isKawai) || inputs.find(isBluetoothInput);
 
         if (kawaiInput) {
           setConnection(
@@ -1958,8 +2009,8 @@
           return;
         }
 
-        if (connectedInputs.length === 1) {
-          const device = connectedInputs[0];
+        if (inputs.length === 1) {
+          const device = inputs[0];
           setConnection(
             "connected",
             `${shortDeviceName(device.name)} 已连接`,
@@ -1971,7 +2022,7 @@
 
         setConnection(
           "connected",
-          `${connectedInputs.length} 个 MIDI 设备已连接`,
+          `${inputs.length} 个 MIDI 端口已连接`,
           "MIDI 输入 · 准备就绪",
           false
         );
@@ -1983,11 +2034,25 @@
           releaseSourcePrefix(`midi:${port.id}:`);
         }
         refreshMidiStatus();
+        // A second pass catches bridges that publish the port a moment late.
+        window.setTimeout(refreshMidiStatus, 160);
+        startMidiPolling();
       }
 
       function handleMidiMessage(event) {
         const data = event.data;
         if (!data || data.length < 2) return;
+
+        // If the bridge labelled a port oddly but a real key event arrived,
+        // the piano is definitely connected; update the corner status now.
+        if (connectionEl.dataset.state !== "connected") {
+          setConnection(
+            "connected",
+            "KDP120 已连接",
+            "MIDI 输入 · 准备就绪",
+            false
+          );
+        }
 
         const status = data[0];
         const command = status & 0xf0;
@@ -2018,10 +2083,18 @@
         }
       }
 
-      async function connectMidi() {
-        if (midiAccess) {
+      async function connectMidi(force = false) {
+        if (midiRequestInFlight) return;
+        if (midiAccess && !force) {
           refreshMidiStatus();
+          startMidiPolling();
           return;
+        }
+        if (midiAccess && force) {
+          // The iOS bridge sometimes keeps an empty access object from the
+          // first page load. Re-requesting after returning from Settings
+          // gives it a fresh chance to publish the CoreMIDI ports.
+          midiAccess = null;
         }
 
         if (!("requestMIDIAccess" in navigator)) {
@@ -2034,10 +2107,11 @@
           return;
         }
 
+        midiRequestInFlight = true;
         setConnection("searching", "正在寻找琴键", "KAWAI KDP120 · WEB MIDI", false);
 
         // Chrome and Web MIDI Browser may ask for MIDI permission first.
-        // If the omnibox prompt is easy to miss, say exactly where to look.
+        // If the prompt is easy to miss, say where to look.
         window.clearTimeout(permissionHintTimer);
         permissionHintTimer = window.setTimeout(() => {
           if (!midiAccess) {
@@ -2053,11 +2127,24 @@
         try {
           midiAccess = await navigator.requestMIDIAccess({ sysex: false });
           window.clearTimeout(permissionHintTimer);
-          midiAccess.onstatechange = handleMidiStateChange;
-          Array.from(midiAccess.inputs.values()).forEach((input) => {
-            input.onmidimessage = handleMidiMessage;
-          });
+          try {
+            midiAccess.onstatechange = handleMidiStateChange;
+          } catch (error) {
+            // Some bridges only support addEventListener.
+          }
+          if (typeof midiAccess.addEventListener === "function") {
+            try {
+              midiAccess.addEventListener("statechange", handleMidiStateChange);
+            } catch (error) {
+              // Ignore a bridge that exposes a partial EventTarget.
+            }
+          }
+          getMidiInputs().forEach(prepareMidiInput);
+          startMidiPolling();
           refreshMidiStatus();
+          // CoreMIDI ports often appear just after the promise resolves.
+          window.setTimeout(refreshMidiStatus, 450);
+          window.setTimeout(refreshMidiStatus, 1400);
         } catch (error) {
           window.clearTimeout(permissionHintTimer);
           midiAccess = null;
@@ -2068,20 +2155,46 @@
             permissionBlocked ? "点击此处 · 重新尝试授权" : "点击此处 · 重新尝试",
             true
           );
+        } finally {
+          midiRequestInFlight = false;
+        }
+      }
+
+      function rescanMidiInputs() {
+        const now = Date.now();
+        if (now - lastMidiRescanAt < 800) return;
+        lastMidiRescanAt = now;
+
+        if (!midiAccess) {
+          connectMidi();
+          return;
+        }
+
+        refreshMidiStatus();
+        if (!getMidiInputs().length) {
+          window.setTimeout(() => {
+            if (midiAccess && !getMidiInputs().length) connectMidi(true);
+          }, 350);
         }
       }
 
       connectionEl.addEventListener("click", () => {
-        if (connectionRetryable) connectMidi();
+        if (connectionRetryable) connectMidi(true);
       });
 
       connectionEl.addEventListener("keydown", (event) => {
         if (!connectionRetryable) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          connectMidi();
+          connectMidi(true);
         }
       });
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) rescanMidiInputs();
+      });
+      window.addEventListener("focus", rescanMidiInputs);
+      window.addEventListener("pageshow", rescanMidiInputs);
 
       window.addEventListener("blur", clearHeldNotes);
 
