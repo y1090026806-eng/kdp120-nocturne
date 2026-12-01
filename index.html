@@ -6,9 +6,11 @@
 <meta name="theme-color" content="#070b10">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="夜曲 KDP120">
 <meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
 <title>夜曲 · KDP120 静谧音乐沙龙</title>
 <style>
   :root {
@@ -390,9 +392,9 @@
   .practice-card {
     position: relative;
     display: flex;
-    width: min(430px, 84vw);
-    height: clamp(248px, 34vh, 318px);
-    padding: clamp(18px, 2.5vh, 25px) clamp(21px, 2.4vw, 31px) clamp(16px, 2.1vh, 21px);
+    width: min(1000px, calc(100vw - 72px));
+    height: clamp(330px, 48vh, 430px);
+    padding: clamp(14px, 1.9vh, 20px) clamp(18px, 2.2vw, 30px) clamp(12px, 1.6vh, 17px);
     flex-direction: column;
     overflow: visible;
     background:
@@ -572,10 +574,10 @@
     display: flex;
     min-height: 0;
     flex: 1;
-    align-items: center;
+    align-items: stretch;
     justify-content: center;
     flex-direction: column;
-    padding: 2px 0 4px;
+    padding: 1px 0 0;
     opacity: 1;
     transform: translateY(0);
     filter: blur(0);
@@ -590,12 +592,13 @@
   }
 
   .target-prompt {
-    color: rgba(190, 181, 164, 0.62);
+    color: rgba(205, 195, 176, 0.78);
     font-family: var(--serif);
-    font-size: 10px;
-    letter-spacing: 0.44em;
-    line-height: 1;
-    text-indent: 0.44em;
+    font-size: 11px;
+    letter-spacing: 0.36em;
+    line-height: 1.2;
+    text-align: center;
+    text-indent: 0.36em;
   }
 
   .note-mark {
@@ -640,12 +643,252 @@
   }
 
   .target-sub {
-    color: rgba(173, 164, 148, 0.55);
+    color: rgba(190, 181, 164, 0.68);
     font-family: var(--serif);
-    font-size: 9px;
-    letter-spacing: 0.24em;
-    line-height: 1.4;
-    text-indent: 0.24em;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    line-height: 1.35;
+    text-align: center;
+    text-indent: 0.22em;
+  }
+
+  /* ---------------------------------- score ---------------------------------- */
+
+  .staff-wrap {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(10px, 1.8vh, 18px) 0;
+    overflow: hidden;
+  }
+
+  .staff-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .staff-line {
+    stroke: rgba(216, 207, 189, 0.25);
+    stroke-width: 1.1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .staff-line--soft {
+    stroke: rgba(216, 207, 189, 0.115);
+  }
+
+  .staff-clef {
+    fill: rgba(224, 214, 196, 0.78);
+    font-family: "Apple Symbols", "Segoe UI Symbol", "Noto Music", serif;
+    font-weight: 400;
+  }
+
+  .staff-time {
+    fill: rgba(224, 214, 196, 0.62);
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 500;
+    text-anchor: middle;
+  }
+
+  .staff-key {
+    fill: rgba(190, 179, 160, 0.5);
+    font-family: var(--serif);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+  }
+
+  .staff-bar {
+    stroke: rgba(216, 207, 189, 0.2);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .staff-bar--double {
+    stroke: rgba(216, 207, 189, 0.38);
+  }
+
+  .staff-note-head {
+    fill: rgba(234, 226, 211, 0.86);
+    stroke: none;
+  }
+
+  .staff-stem {
+    stroke: rgba(234, 226, 211, 0.7);
+    stroke-width: 1.2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .staff-step--current .staff-note-head {
+    fill: var(--gold-bright);
+    filter: drop-shadow(0 0 7px rgba(236, 201, 140, 0.42));
+  }
+
+  .staff-step--current .staff-stem {
+    stroke: rgba(244, 215, 163, 0.9);
+  }
+
+  .staff-step--future .staff-note-head,
+  .staff-step--future .staff-stem {
+    opacity: 0.55;
+  }
+
+  .staff-step--far .staff-note-head,
+  .staff-step--far .staff-stem {
+    opacity: 0.28;
+  }
+
+  .staff-step--past .staff-note-head,
+  .staff-step--past .staff-stem {
+    opacity: 0.18;
+  }
+
+  .staff-step--muted .staff-note-head,
+  .staff-step--muted .staff-stem {
+    opacity: 0.16;
+  }
+
+  .staff-note-name {
+    fill: rgba(235, 205, 153, 0.92);
+    font-family: var(--sans);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-anchor: middle;
+  }
+
+  .staff-accidental {
+    fill: rgba(235, 205, 153, 0.86);
+    font-family: var(--serif);
+    font-size: 16px;
+    text-anchor: middle;
+  }
+
+  .staff-chord {
+    fill: rgba(185, 174, 156, 0.48);
+    font-family: var(--serif);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+
+  .staff-chord--current {
+    fill: rgba(235, 205, 153, 0.88);
+  }
+
+  .staff-ledger {
+    stroke: rgba(216, 207, 189, 0.36);
+    stroke-width: 1.05;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .staff-focus {
+    fill: url(#focusWash);
+    opacity: 0.5;
+  }
+
+  .score-finish {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 7px;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 46% 66% at 50% 48%, rgba(8, 14, 21, 0.9), rgba(8, 14, 21, 0.55) 58%, transparent 80%);
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+
+  .score-finish[hidden] {
+    display: none;
+  }
+
+  .score-finish.is-visible {
+    opacity: 1;
+  }
+
+  .finish-mark {
+    color: var(--gold-bright);
+    font-family: var(--serif);
+    font-size: clamp(58px, 8.4vh, 82px);
+    font-weight: 400;
+    line-height: 0.94;
+    text-shadow: 0 0 34px rgba(230, 195, 130, 0.16);
+  }
+
+  .finish-text {
+    color: rgba(205, 193, 173, 0.72);
+    font-family: var(--serif);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+  }
+
+  .guided-tools {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 24px;
+    padding: 2px 0 1px;
+  }
+
+  .guided-tools[hidden] {
+    display: none;
+  }
+
+  .hand-switch {
+    display: flex;
+    padding: 1px;
+    background: rgba(0, 0, 0, 0.16);
+    border: 1px solid rgba(226, 207, 174, 0.08);
+    border-radius: 999px;
+  }
+
+  .hand-btn {
+    padding: 3px 9px 4px;
+    color: rgba(173, 165, 151, 0.54);
+    font-family: var(--serif);
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.3s ease, background 0.3s ease;
+  }
+
+  .hand-btn[aria-pressed="true"] {
+    color: var(--gold-bright);
+    background: rgba(216, 180, 121, 0.09);
+  }
+
+  .name-toggle {
+    padding: 3px 9px 4px;
+    color: rgba(173, 165, 151, 0.54);
+    font-family: var(--serif);
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    background: transparent;
+    border: 1px solid rgba(226, 207, 174, 0.1);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 0.3s ease, background 0.3s ease;
+  }
+
+  .name-toggle[aria-pressed="true"] {
+    color: var(--gold-bright);
+    background: rgba(216, 180, 121, 0.09);
   }
 
   .target.is-complete .note-letter {
@@ -655,12 +898,38 @@
   }
 
   .card-foot {
+    position: relative;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 14px;
-    padding-top: clamp(9px, 1.4vh, 13px);
+    padding-top: clamp(8px, 1.2vh, 12px);
     border-top: 1px solid rgba(225, 206, 172, 0.085);
+  }
+
+  .score-velocity {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: rgba(214, 180, 116, 0.76);
+    font-family: var(--sans);
+    font-size: 8px;
+    letter-spacing: 0.15em;
+    line-height: 1;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  .score-velocity .velocity-sep {
+    width: 2px;
+    height: 2px;
+  }
+
+  .score-velocity .velocity-word {
+    color: rgba(181, 172, 156, 0.68);
   }
 
   .count-wrap {
@@ -670,10 +939,10 @@
   }
 
   .count-label {
-    color: rgba(150, 143, 131, 0.55);
+    color: rgba(165, 157, 143, 0.64);
     font-family: var(--serif);
-    font-size: 8.5px;
-    letter-spacing: 0.2em;
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
     line-height: 1;
   }
 
@@ -695,10 +964,10 @@
   }
 
   .range-label {
-    color: rgba(138, 132, 121, 0.44);
+    color: rgba(160, 152, 139, 0.58);
     font-family: var(--sans);
-    font-size: 6.5px;
-    letter-spacing: 0.22em;
+    font-size: 8px;
+    letter-spacing: 0.17em;
     line-height: 1.4;
     text-align: right;
     text-transform: uppercase;
@@ -739,6 +1008,10 @@
     justify-content: center;
     margin-top: clamp(6px, 1.6vh, 14px);
     pointer-events: none;
+  }
+
+  .live-zone[hidden] {
+    display: none;
   }
 
   .live-current {
@@ -1322,7 +1595,9 @@
     }
 
     .practice-card {
-      width: min(88vw, 430px);
+      width: calc(100vw - 28px);
+      height: clamp(320px, 48vh, 390px);
+      padding: 12px 16px;
     }
 
     .stage {
@@ -1376,24 +1651,24 @@
     }
 
     .practice-card {
-      height: 232px;
-      padding: 15px 24px 14px;
-    }
-
-    .target .note-letter {
-      font-size: 78px;
+      height: 320px;
+      padding: 12px 22px 12px;
     }
 
     .target-prompt {
-      font-size: 9px;
+      font-size: 10px;
     }
 
     .target-sub {
-      font-size: 8px;
+      font-size: 9px;
     }
 
     .count {
       font-size: 18px;
+    }
+
+    .guided-tools {
+      min-height: 22px;
     }
 
     .live-zone {
@@ -1448,6 +1723,24 @@
     .mode-btn {
       padding: 8px 11px 9px;
       font-size: 9.5px;
+    }
+
+    .hand-btn,
+    .name-toggle {
+      padding: 7px 12px 8px;
+      font-size: 9.5px;
+    }
+
+    .count-label {
+      font-size: 10.5px;
+    }
+
+    .range-label {
+      font-size: 8.5px;
+    }
+
+    .score-velocity {
+      font-size: 8.5px;
     }
 
     .white-key .key-label {
@@ -1528,20 +1821,33 @@
           <span class="ripple ripple--three" aria-hidden="true"></span>
 
           <div class="card-head">
-            <div class="eyebrow" id="eyebrowText"><span id="eyebrowLabel">视奏盲测</span> <span class="eyebrow-en" id="eyebrowEn">SIGHT READING</span></div>
+            <div class="eyebrow" id="eyebrowText"><span id="eyebrowLabel">五线谱视奏</span> <span class="eyebrow-en" id="eyebrowEn">SIGHT READING</span></div>
             <div class="mode-switch" role="group" aria-label="练习模式">
               <button class="mode-btn" type="button" data-mode="natural" aria-pressed="true" title="只出现白键自然音">白键</button>
               <button class="mode-btn" type="button" data-mode="chromatic" aria-pressed="false" title="包含全部十二个半音">全键</button>
-              <button class="mode-btn" type="button" data-mode="guided" aria-pressed="false" title="跟着《卡农》主题逐音练习">带练</button>
+              <button class="mode-btn" type="button" data-mode="guided" aria-pressed="false" title="帕赫贝尔《卡农》C 大调双手简易编配">带练</button>
             </div>
+          </div>
+
+          <div class="guided-tools" id="guidedTools" hidden>
+            <div class="hand-switch" role="group" aria-label="带练手别">
+              <button class="hand-btn" type="button" data-hand="both" aria-pressed="true" title="双手同时弹奏">双手</button>
+              <button class="hand-btn" type="button" data-hand="right" aria-pressed="false" title="只练右手旋律">右手</button>
+              <button class="hand-btn" type="button" data-hand="left" aria-pressed="false" title="只练左手伴奏">左手</button>
+            </div>
+            <button class="name-toggle" id="noteNameToggle" type="button" aria-pressed="true" title="显示当前音符的音名">音名</button>
           </div>
 
           <div class="target-stage" id="targetStage">
             <div class="target-prompt" id="targetPrompt">请弹奏</div>
-            <div class="target note-mark" id="targetNote" aria-hidden="true">
-              <span class="note-letter"></span><span class="note-acc" hidden></span><span class="note-oct"></span>
+            <div class="staff-wrap" id="staffWrap">
+              <svg class="staff-svg" id="staffSvg" viewBox="0 0 1000 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+              <div class="score-finish" id="scoreFinish" hidden>
+                <span class="finish-mark">终</span>
+                <span class="finish-text" id="finishText"></span>
+              </div>
             </div>
-            <div class="target-sub" id="targetSub">在琴上找到它，轻轻按下</div>
+            <div class="target-sub" id="targetSub">在五线谱上找到它，轻轻按下</div>
           </div>
 
           <div class="card-foot">
@@ -1549,7 +1855,12 @@
               <span class="count-label" id="countLabel">已识音符</span>
               <span class="count" id="solvedCount">00</span>
             </div>
-            <div class="range-label" id="rangeLabel">C2 — C6 · 白键</div>
+            <div class="score-velocity" aria-hidden="true">
+              <span class="velocity-number" id="scoreVelocityNumber">力度 000</span>
+              <span class="velocity-sep"></span>
+              <span class="velocity-word" id="scoreVelocityWord">—</span>
+            </div>
+            <div class="range-label" id="rangeLabel">C4 — C6 · 白键</div>
           </div>
           <div class="guided-progress" id="guidedProgress" aria-hidden="true" hidden>
             <span class="guided-progress-fill" id="guidedProgressFill"></span>
@@ -1557,7 +1868,7 @@
         </section>
       </div>
 
-      <div class="live-zone" id="liveZone" aria-hidden="true">
+      <div class="live-zone" id="liveZone" aria-hidden="true" hidden>
         <div class="live-idle" id="liveIdle">
           <span class="idle-line"></span>
           <span>以琴声作答</span>
@@ -1601,23 +1912,39 @@
       const PITCH_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
       const BLACK_PITCHES = new Set([1, 3, 6, 8, 10]);
       const NATURAL_PITCHES = new Set([0, 2, 4, 5, 7, 9, 11]);
-      const RANGE_START = 36; // C2
+      // 视奏范围：C4–C6 高音谱表。卡农：C 大调、双手简易编配，共 9 小节 33 拍。
+      const RANGE_START = 60; // C4
       const RANGE_END = 84;   // C6
       const LOWEST_NOTE = 21; // A0
       const HIGHEST_NOTE = 108; // C8
       const WHITE_COUNT = 52;
+      const STAFF_DIATONIC = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
 
-      // 《卡农》主题右手单音，D 大调。每三个音是一组和声，最后一句归回主音。
-      const CANON_PHRASES = [
-        ["D", "第一乐句"], ["A", "第二乐句"], ["Bm", "第三乐句"],
-        ["F♯m", "第四乐句"], ["G", "第五乐句"], ["D", "第六乐句"],
-        ["G", "第七乐句"], ["A", "第八乐句"]
+      const CANON_BARS = [
+        { chord: "C",  rh: [76, 74, 72, 71], lh: [48, 55, 52, 55] },
+        { chord: "G",  rh: [69, 67, 69, 71], lh: [43, 50, 47, 50] },
+        { chord: "Am", rh: [72, 71, 69, 67], lh: [45, 52, 48, 52] },
+        { chord: "Em", rh: [65, 64, 65, 67], lh: [52, 47, 55, 47] },
+        { chord: "F",  rh: [69, 67, 65, 64], lh: [41, 48, 53, 48] },
+        { chord: "C",  rh: [62, 60, 62, 64], lh: [48, 55, 52, 55] },
+        { chord: "F",  rh: [65, 64, 62, 60], lh: [41, 48, 53, 48] },
+        { chord: "G",  rh: [59, 57, 59, 60], lh: [43, 50, 47, 50] },
+        { chord: "C",  rh: [76], lh: [48] }
       ];
-      const CANON_MELODY = [78, 76, 74, 73, 71, 69, 71, 73, 74, 73, 71, 69, 67, 66, 67, 69, 71, 73, 74, 73, 71, 69, 71, 73, 74];
-      const GUIDED_STEPS = CANON_MELODY.map((note, index) => {
-        const isFinal = index === CANON_MELODY.length - 1;
-        const phrase = isFinal ? ["D", "尾句 · 归主音"] : CANON_PHRASES[Math.floor(index / 3)];
-        return { note, chord: phrase[0], phrase: phrase[1] };
+
+      const CANON_STEPS = [];
+      CANON_BARS.forEach((bar, barIndex) => {
+        const phrase = barIndex < 4 ? "第一乐句" : barIndex < 8 ? "第二乐句" : "尾句 · 归主音";
+        bar.rh.forEach((rh, beatIndex) => {
+          CANON_STEPS.push({
+            chord: bar.chord,
+            phrase,
+            bar: barIndex + 1,
+            beat: beatIndex + 1,
+            rh,
+            lh: bar.lh[beatIndex]
+          });
+        });
       });
 
       const connectionEl = document.getElementById("connection");
@@ -1625,8 +1952,13 @@
       const statusSubEl = document.getElementById("statusSub");
       const practiceCard = document.getElementById("practiceCard");
       const targetStage = document.getElementById("targetStage");
-      const targetNoteEl = document.getElementById("targetNote");
       const targetAnnouncer = document.getElementById("targetAnnouncer");
+      const staffSvg = document.getElementById("staffSvg");
+      const scoreFinish = document.getElementById("scoreFinish");
+      const finishTextEl = document.getElementById("finishText");
+      const guidedTools = document.getElementById("guidedTools");
+      const handButtons = Array.from(document.querySelectorAll(".hand-btn"));
+      const noteNameToggle = document.getElementById("noteNameToggle");
       const solvedCountEl = document.getElementById("solvedCount");
       const rangeLabelEl = document.getElementById("rangeLabel");
       const eyebrowLabelEl = document.getElementById("eyebrowLabel");
@@ -1646,6 +1978,8 @@
       const velocityNumberEl = document.getElementById("velocityNumber");
       const velocityWordEl = document.getElementById("velocityWord");
       const velocityFillEl = document.getElementById("velocityFill");
+      const scoreVelocityNumberEl = document.getElementById("scoreVelocityNumber");
+      const scoreVelocityWordEl = document.getElementById("scoreVelocityWord");
 
       const isBlack = (note) => BLACK_PITCHES.has(note % 12);
       const pitchParts = (note) => {
@@ -1725,7 +2059,8 @@
       // ------------------------------ exercise state ------------------------------
 
       let mode = "natural";
-      let target = null;
+      let target = [];
+      let targetNotes = [];
       let solved = 0;
       let transitioning = false;
       let advanceTimer = 0;
@@ -1736,104 +2071,326 @@
       let guidedMisses = 0;
       let guidedComplete = false;
       let guidedTimer = 0;
-      let guidedTargetKey = null;
+      let guidedHand = "both";
+      let noteNames = true;
+      let guidedHits = new Set();
+      let guidedTargetKeys = [];
+
+      const STAFF_SIGHT = { top: 76, bottom: 188, gap: 28, mid: 132, x: 500, clefY: 188, clefSize: 82 };
+      const STAFF_GRAND = { trebleTop: 22, trebleBottom: 94, bassTop: 158, bassBottom: 230, gap: 18, currentX: 450, spacing: 145 };
+
+      const staffDiatonic = (note) => Math.floor(note / 12) * 7 + STAFF_DIATONIC[note % 12];
+      const sightY = (note) => STAFF_SIGHT.bottom - (staffDiatonic(note) - staffDiatonic(64)) * 14;
+      const trebleY = (note) => STAFF_GRAND.trebleBottom - (staffDiatonic(note) - staffDiatonic(64)) * 9;
+      const bassY = (note) => STAFF_GRAND.bassBottom - (staffDiatonic(note) - staffDiatonic(43)) * 9;
+
+      function staffLines(top, gap) {
+        let out = "";
+        for (let index = 0; index < 5; index += 1) {
+          const y = top + index * gap;
+          out += `<line class="staff-line" x1="24" y1="${y}" x2="976" y2="${y}"></line>`;
+        }
+        return out;
+      }
+
+      function ledgerMarkup(y, top, bottom, gap, width) {
+        let out = "";
+        if (y > bottom + 0.5) {
+          for (let lineY = bottom + gap; lineY <= y + 0.5; lineY += gap) {
+            out += `<line class="staff-ledger" x1="${STAFF_SIGHT.x - width}" y1="${lineY}" x2="${STAFF_SIGHT.x + width}" y2="${lineY}"></line>`;
+          }
+        } else if (y < top - 0.5) {
+          for (let lineY = top - gap; lineY >= y - 0.5; lineY -= gap) {
+            out += `<line class="staff-ledger" x1="${STAFF_SIGHT.x - width}" y1="${lineY}" x2="${STAFF_SIGHT.x + width}" y2="${lineY}"></line>`;
+          }
+        }
+        return out;
+      }
+
+      function staffNoteMarkup(note, x, y, options = {}) {
+        const size = options.size || 20;
+        const rx = size;
+        const ry = size * 0.66;
+        const midY = options.midY || 132;
+        const stemUp = y >= midY;
+        const stemLength = options.stemLength || 36;
+        const stemX = stemUp ? x + rx - 1.6 : x - rx + 1.6;
+        const stemY = stemUp ? y - stemLength : y + stemLength;
+        const accidental = pitchParts(note).accidental;
+        let out = "";
+
+        if (options.ledgerTop !== undefined) {
+          const width = options.ledgerWidth || rx + 12;
+          out += ledgerMarkup(y, options.ledgerTop, options.ledgerBottom, options.ledgerGap || 28, width)
+            .replaceAll(`x1="${STAFF_SIGHT.x - width}"`, `x1="${x - width}"`)
+            .replaceAll(`x2="${STAFF_SIGHT.x + width}"`, `x2="${x + width}"`);
+        }
+
+        if (accidental) {
+          out += `<text class="staff-accidental" x="${x - rx - 9}" y="${y + size * 0.38}" text-anchor="middle">${accidental}</text>`;
+        }
+
+        out += `<ellipse class="staff-note-head" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-19 ${x} ${y})"></ellipse>`;
+        out += `<line class="staff-stem" x1="${stemX}" y1="${stemUp ? y - 1 : y + 1}" x2="${stemX}" y2="${stemY}"></line>`;
+
+        if (options.showName) {
+          if (options.nameSide === "right") {
+            out += `<text class="staff-note-name" x="${x + rx + 14}" y="${y + 4}" text-anchor="start">${pitchText(note)}</text>`;
+          } else {
+            out += `<text class="staff-note-name" x="${x}" y="${y - ry - 9}" text-anchor="middle">${pitchText(note)}</text>`;
+          }
+        }
+
+        return out;
+      }
+
+      function staffDefs() {
+        return `<defs>
+          <radialGradient id="focusWash" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#e8c185" stop-opacity="0.18"></stop>
+            <stop offset="1" stop-color="#e8c185" stop-opacity="0"></stop>
+          </radialGradient>
+        </defs>`;
+      }
+
+      function renderSightTarget(note) {
+        target = [note];
+        targetNotes = [note];
+        const y = sightY(note);
+        const noteGroup = `<g class="staff-step staff-step--current">${staffNoteMarkup(note, STAFF_SIGHT.x, y, {
+          size: 34,
+          midY: STAFF_SIGHT.mid,
+          stemLength: 48,
+          ledgerTop: STAFF_SIGHT.top,
+          ledgerBottom: STAFF_SIGHT.bottom,
+          ledgerGap: STAFF_SIGHT.gap,
+          ledgerWidth: 46,
+          showName: false
+        })}</g>`;
+
+        staffSvg.innerHTML = `${staffDefs()}
+          <ellipse class="staff-focus" cx="${STAFF_SIGHT.x}" cy="${STAFF_SIGHT.mid}" rx="190" ry="104"></ellipse>
+          ${staffLines(STAFF_SIGHT.top, STAFF_SIGHT.gap)}
+          <text class="staff-clef" x="36" y="${STAFF_SIGHT.clefY}" font-size="${STAFF_SIGHT.clefSize}">𝄞</text>
+          ${noteGroup}`;
+
+        clearGuideKeys();
+        scoreFinish.hidden = true;
+        scoreFinish.classList.remove("is-visible");
+        guidedTools.hidden = true;
+        guidedProgressEl.hidden = true;
+        guidedProgressFillEl.style.width = "0%";
+        eyebrowLabelEl.textContent = "五线谱视奏";
+        eyebrowEnEl.textContent = "SIGHT READING";
+        targetPromptEl.textContent = "请弹奏";
+        targetSubEl.textContent = "在五线谱上找到它，轻轻按下";
+        countLabelEl.textContent = "已识音符";
+        rangeLabelEl.textContent = mode === "natural" ? "C4 — C6 · 白键" : "C4 — C6 · 全键";
+        practiceCard.setAttribute("aria-label", "五线谱视奏练习");
+        targetAnnouncer.textContent = `请弹奏 ${pitchText(note)}`;
+      }
 
       function randomTarget() {
         const pool = [];
+        const current = target.length ? target[0] : null;
         for (let note = RANGE_START; note <= RANGE_END; note += 1) {
           if (mode === "natural" && !NATURAL_PITCHES.has(note % 12)) continue;
-          if (note === target) continue;
+          if (note === current) continue;
           pool.push(note);
         }
         return pool[Math.floor(Math.random() * pool.length)];
       }
 
-      function renderTarget(note) {
-        setPitchMarkWithoutAnimation(targetNoteEl, note);
-        targetAnnouncer.textContent = `请弹奏 ${pitchText(note)}`;
-        targetNoteEl.setAttribute("aria-label", pitchText(note));
-      }
-
       // ------------------------------ guided mode --------------------------------
 
-      function setGuideKey(note) {
-        clearGuideKey();
-        const key = keyElements.get(note);
-        if (!key) return;
-        key.classList.add("is-guide");
-        const dot = document.createElement("span");
-        dot.className = "guide-dot";
-        dot.setAttribute("aria-hidden", "true");
-        key.appendChild(dot);
-        guidedTargetKey = note;
+      function handLabel(hand) {
+        return hand === "right" ? "右手" : hand === "left" ? "左手" : "双手";
       }
 
-      function clearGuideKey() {
-        if (guidedTargetKey !== null) {
-          const key = keyElements.get(guidedTargetKey);
-          if (key) {
-            key.classList.remove("is-guide");
-            const dot = key.querySelector(".guide-dot");
-            if (dot) dot.remove();
-          }
-        }
-        guidedTargetKey = null;
+      function guidedNotesFor(step, hand) {
+        if (hand === "right") return [step.rh];
+        if (hand === "left") return [step.lh];
+        return [step.rh, step.lh];
+      }
+
+      function setGuideKeys(notes) {
+        clearGuideKeys();
+        notes.forEach((note) => {
+          const key = keyElements.get(note);
+          if (!key) return;
+          key.classList.add("is-guide");
+          const dot = document.createElement("span");
+          dot.className = "guide-dot";
+          dot.setAttribute("aria-hidden", "true");
+          key.appendChild(dot);
+          guidedTargetKeys.push(note);
+        });
+      }
+
+      function clearGuideKeys() {
+        guidedTargetKeys.forEach((note) => {
+          const key = keyElements.get(note);
+          if (!key) return;
+          key.classList.remove("is-guide");
+          const dot = key.querySelector(".guide-dot");
+          if (dot) dot.remove();
+        });
+        guidedTargetKeys = [];
       }
 
       function renderGuidedStep() {
-        const step = GUIDED_STEPS[guidedIndex];
-        target = step.note;
-        targetNoteEl.classList.remove("is-complete");
-        setPitchMarkWithoutAnimation(targetNoteEl, target);
-        targetPromptEl.textContent = "右手 · 卡农主题";
-        targetSubEl.textContent = `${step.phrase} · ${step.chord}`;
-        rangeLabelEl.textContent = `第 ${String(guidedIndex + 1).padStart(2, "0")} / ${GUIDED_STEPS.length} 音 · D 大调`;
+        const step = CANON_STEPS[guidedIndex];
+        if (!step) return;
+
+        targetNotes = guidedNotesFor(step, guidedHand);
+        target = targetNotes.slice();
+        guidedHits.clear();
+
+        const currentX = STAFF_GRAND.currentX;
+        const spacing = STAFF_GRAND.spacing;
+        const visibleStart = Math.max(0, guidedIndex - 2);
+        const visibleEnd = Math.min(CANON_STEPS.length - 1, guidedIndex + 3);
+        let staff = staffDefs();
+        staff += `<ellipse class="staff-focus" cx="${currentX}" cy="126" rx="205" ry="118"></ellipse>`;
+        staff += staffLines(STAFF_GRAND.trebleTop, STAFF_GRAND.gap);
+        staff += staffLines(STAFF_GRAND.bassTop, STAFF_GRAND.gap);
+        staff += `<text class="staff-clef" x="34" y="${STAFF_GRAND.trebleBottom - 2}" font-size="78">𝄞</text>`;
+        staff += `<text class="staff-clef" x="34" y="${STAFF_GRAND.bassBottom - 2}" font-size="64">𝄢</text>`;
+        staff += `<text class="staff-time" x="92" y="62">4</text>`;
+        staff += `<text class="staff-time" x="92" y="88">4</text>`;
+        staff += `<text class="staff-key" x="118" y="44">C</text>`;
+
+        for (let index = visibleStart; index <= visibleEnd; index += 1) {
+          const x = currentX + (index - guidedIndex) * spacing;
+          if ((index + 1) % 4 === 0) {
+            const barX = x + spacing / 2;
+            if (barX > 30 && barX < 970) {
+              staff += `<line class="staff-bar" x1="${barX}" y1="14" x2="${barX}" y2="238"></line>`;
+            }
+          }
+          if (index % 4 === 0) {
+            const barX = x - spacing / 2;
+            if (barX > 30 && barX < 970) {
+              staff += `<line class="staff-bar staff-bar--double" x1="${barX}" y1="14" x2="${barX}" y2="238"></line>`;
+            }
+          }
+        }
+
+        for (let index = visibleStart; index <= visibleEnd; index += 1) {
+          const item = CANON_STEPS[index];
+          const x = currentX + (index - guidedIndex) * spacing;
+          const relative = index - guidedIndex;
+          const stateClass = relative === 0
+            ? "staff-step--current"
+            : relative < 0
+              ? "staff-step--past"
+              : relative === 1
+                ? "staff-step--future"
+                : "staff-step--far";
+          const size = relative === 0 ? 30 : relative === 1 ? 22 : relative < 0 ? 18 : 17;
+          const showName = relative === 0 && noteNames;
+          let group = `<g class="staff-step ${stateClass}">`;
+
+          if (guidedHand !== "left") {
+            group += staffNoteMarkup(item.rh, x, trebleY(item.rh), {
+              size,
+              midY: 58,
+              stemLength: relative === 0 ? 38 : 30,
+              ledgerTop: STAFF_GRAND.trebleTop,
+              ledgerBottom: STAFF_GRAND.trebleBottom,
+              ledgerGap: STAFF_GRAND.gap,
+              ledgerWidth: size + 14,
+              showName,
+              nameSide: "right"
+            });
+          }
+
+          if (guidedHand !== "right") {
+            group += staffNoteMarkup(item.lh, x, bassY(item.lh), {
+              size,
+              midY: 194,
+              stemLength: relative === 0 ? 38 : 30,
+              ledgerTop: STAFF_GRAND.bassTop,
+              ledgerBottom: STAFF_GRAND.bassBottom,
+              ledgerGap: STAFF_GRAND.gap,
+              ledgerWidth: size + 14,
+              showName,
+              nameSide: "right"
+            });
+          }
+
+          group += `</g>`;
+          staff += group;
+        }
+
+        staff += `<text class="staff-chord staff-chord--current" x="${currentX}" y="11" text-anchor="middle">${step.chord}</text>`;
+        staffSvg.innerHTML = staff;
+
+        setGuideKeys(targetNotes);
+        scoreFinish.hidden = true;
+        scoreFinish.classList.remove("is-visible");
+        guidedTools.hidden = false;
         guidedProgressEl.hidden = false;
-        guidedProgressFillEl.style.width = `${(guidedIndex / GUIDED_STEPS.length) * 100}%`;
-        setGuideKey(target);
-        targetAnnouncer.textContent = `卡农带练，第 ${guidedIndex + 1} 音，请弹奏 ${pitchText(target)}，${step.phrase}`;
-        targetNoteEl.setAttribute("aria-label", pitchText(target));
+        guidedProgressFillEl.style.width = `${(guidedIndex / CANON_STEPS.length) * 100}%`;
+        eyebrowLabelEl.textContent = "卡农带练";
+        eyebrowEnEl.textContent = "CANON IN C";
+        targetPromptEl.textContent = `${handLabel(guidedHand)} · 帕赫贝尔《卡农》`;
+        targetSubEl.textContent = `${step.phrase} · ${step.chord} 和弦`;
+        countLabelEl.textContent = "已弹拍";
+        rangeLabelEl.textContent = `第 ${String(guidedIndex + 1).padStart(2, "0")} / ${CANON_STEPS.length} 拍 · C 大调`;
+        practiceCard.setAttribute("aria-label", `C 大调卡农，${handLabel(guidedHand)}带练`);
+        targetAnnouncer.textContent = `卡农带练，第 ${guidedIndex + 1} 拍，${handLabel(guidedHand)}，请弹奏 ${targetNotes.map(pitchText).join("、")}`;
       }
 
       function beginGuided() {
         window.clearTimeout(guidedTimer);
-        clearGuideKey();
         guidedIndex = 0;
         guidedMisses = 0;
         guidedComplete = false;
+        guidedHits.clear();
         transitioning = false;
         targetStage.classList.remove("is-switching");
         practiceCard.classList.remove("is-correct", "is-missed", "is-complete");
-        practiceCard.setAttribute("aria-label", "卡农主题带练");
-        eyebrowLabelEl.textContent = "卡农带练";
-        eyebrowEnEl.textContent = "CANON IN D";
-        countLabelEl.textContent = "已弹音符";
+        scoreFinish.hidden = true;
+        scoreFinish.classList.remove("is-visible");
+        guidedTools.hidden = false;
+        handButtons.forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset.hand === guidedHand));
+        });
+        noteNameToggle.setAttribute("aria-pressed", String(noteNames));
         guidedProgressEl.hidden = false;
         guidedProgressFillEl.style.width = "0%";
         solved = 0;
         updateCount(false);
+        resetScoreVelocity();
         renderGuidedStep();
       }
 
       function restoreSightUi() {
-        clearGuideKey();
+        clearGuideKeys();
+        guidedTools.hidden = true;
         guidedProgressEl.hidden = true;
         guidedProgressFillEl.style.width = "0%";
+        scoreFinish.hidden = true;
+        scoreFinish.classList.remove("is-visible");
+        targetStage.classList.remove("is-switching");
+        practiceCard.classList.remove("is-complete");
+        target = [];
+        targetNotes = [];
         targetPromptEl.textContent = "请弹奏";
-        targetSubEl.textContent = "在琴上找到它，轻轻按下";
-        eyebrowLabelEl.textContent = "视奏盲测";
+        targetSubEl.textContent = "在五线谱上找到它，轻轻按下";
+        eyebrowLabelEl.textContent = "五线谱视奏";
         eyebrowEnEl.textContent = "SIGHT READING";
         countLabelEl.textContent = "已识音符";
-        targetNoteEl.classList.remove("is-complete");
-        practiceCard.classList.remove("is-complete");
-        practiceCard.setAttribute("aria-label", "视奏盲测练习");
-        rangeLabelEl.textContent = mode === "natural" ? "C2 — C6 · 白键" : "C2 — C6 · 全键";
+        rangeLabelEl.textContent = mode === "natural" ? "C4 — C6 · 白键" : "C4 — C6 · 全键";
+        resetScoreVelocity();
+        practiceCard.setAttribute("aria-label", "五线谱视奏练习");
       }
 
       function leaveGuided() {
         window.clearTimeout(guidedTimer);
         guidedComplete = false;
-        clearGuideKey();
+        clearGuideKeys();
         restoreSightUi();
       }
 
@@ -1841,27 +2398,27 @@
         window.clearTimeout(guidedTimer);
         guidedComplete = true;
         transitioning = false;
-        target = null;
+        target = [];
+        targetNotes = [];
+        guidedHits.clear();
         targetStage.classList.remove("is-switching");
-        clearGuideKey();
+        clearGuideKeys();
+        scoreFinish.hidden = false;
+        scoreFinish.classList.add("is-visible");
+        finishTextEl.textContent = `${CANON_STEPS.length} 拍 · ${guidedMisses === 0 ? "零错音" : "错音 " + guidedMisses}`;
         targetPromptEl.textContent = "曲目完成";
-        targetSubEl.textContent = `${GUIDED_STEPS.length} 音 · ${guidedMisses === 0 ? "零错音" : "错音 " + guidedMisses}`;
-        rangeLabelEl.textContent = "D 大调 · 右手旋律";
-        countLabelEl.textContent = "已弹音符";
-        targetNoteEl.classList.add("is-complete");
-        targetNoteEl.querySelector(".note-letter").textContent = "终";
-        const accidental = targetNoteEl.querySelector(".note-acc");
-        accidental.textContent = "";
-        accidental.hidden = true;
-        targetNoteEl.querySelector(".note-oct").hidden = true;
-        targetNoteEl.setAttribute("aria-label", "卡农带练完成");
+        targetSubEl.textContent = "帕赫贝尔《卡农》 · C 大调";
+        rangeLabelEl.textContent = "C 大调 · 双手编配";
+        countLabelEl.textContent = "已弹拍";
+        eyebrowLabelEl.textContent = "卡农带练";
+        eyebrowEnEl.textContent = "CANON IN C";
         guidedProgressFillEl.style.width = "100%";
-        solved = GUIDED_STEPS.length;
+        solved = CANON_STEPS.length;
         updateCount(false);
-        targetAnnouncer.textContent = `卡农主题完成，共 ${GUIDED_STEPS.length} 音，${guidedMisses === 0 ? "零错音" : "错音 " + guidedMisses}`;
         practiceCard.classList.remove("is-missed");
         triggerCardClass("is-correct", 2600);
         practiceCard.setAttribute("aria-label", "卡农带练完成");
+        targetAnnouncer.textContent = `卡农完成，共 ${CANON_STEPS.length} 拍，${guidedMisses === 0 ? "零错音" : "错音 " + guidedMisses}`;
       }
 
       function registerGuidedSuccess() {
@@ -1873,7 +2430,7 @@
         window.clearTimeout(guidedTimer);
         targetStage.classList.add("is-switching");
 
-        if (guidedIndex >= GUIDED_STEPS.length - 1) {
+        if (guidedIndex >= CANON_STEPS.length - 1) {
           guidedTimer = window.setTimeout(finishGuided, 420);
           return;
         }
@@ -1883,7 +2440,7 @@
           renderGuidedStep();
           targetStage.classList.remove("is-switching");
           transitioning = false;
-        }, 210);
+        }, 240);
       }
 
       function registerGuidedMiss(note) {
@@ -1898,6 +2455,11 @@
         void solvedCountEl.offsetWidth;
         solvedCountEl.classList.add("is-bumping");
         window.setTimeout(() => solvedCountEl.classList.remove("is-bumping"), 700);
+      }
+
+      function resetScoreVelocity() {
+        scoreVelocityNumberEl.textContent = "力度 000";
+        scoreVelocityWordEl.textContent = "—";
       }
 
       function triggerCardClass(className, duration) {
@@ -1918,8 +2480,8 @@
         advanceTimer = window.setTimeout(() => {
           targetStage.classList.add("is-switching");
           swapTimer = window.setTimeout(() => {
-            target = randomTarget();
-            renderTarget(target);
+            target = [randomTarget()];
+            renderSightTarget(target[0]);
             targetStage.classList.remove("is-switching");
             transitioning = false;
           }, 320);
@@ -1956,17 +2518,21 @@
 
       function evaluateNote(note) {
         if (mode === "guided") {
-          if (guidedComplete || transitioning || target === null) return;
-          if (note === target) {
-            registerGuidedSuccess();
-          } else {
+          if (guidedComplete || transitioning || targetNotes.length === 0) return;
+          if (!targetNotes.includes(note)) {
             registerGuidedMiss(note);
+            return;
+          }
+          if (guidedHits.has(note)) return;
+          guidedHits.add(note);
+          if (targetNotes.every((targetNote) => guidedHits.has(targetNote))) {
+            registerGuidedSuccess();
           }
           return;
         }
 
-        if (transitioning || target === null) return;
-        if (note === target) {
+        if (transitioning || target.length === 0) return;
+        if (note === target[0]) {
           registerSuccess();
         } else {
           registerMiss(note);
@@ -2006,17 +2572,40 @@
           transitioning = true;
           targetStage.classList.add("is-switching");
           swapTimer = window.setTimeout(() => {
-            target = randomTarget();
-            renderTarget(target);
+            target = [randomTarget()];
+            renderSightTarget(target[0]);
             targetStage.classList.remove("is-switching");
             transitioning = false;
           }, 300);
         });
       });
 
+      handButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const nextHand = button.dataset.hand;
+          if (nextHand === guidedHand) return;
+          guidedHand = nextHand;
+          handButtons.forEach((item) => {
+            item.setAttribute("aria-pressed", String(item.dataset.hand === guidedHand));
+          });
+          if (mode === "guided" && !guidedComplete) {
+            renderGuidedStep();
+          }
+        });
+      });
+
+      noteNameToggle.addEventListener("click", () => {
+        noteNames = !noteNames;
+        noteNameToggle.setAttribute("aria-pressed", String(noteNames));
+        if (mode === "guided" && !guidedComplete) {
+          renderGuidedStep();
+        }
+      });
+
       resetButton.addEventListener("click", () => {
         cancelPendingExercise();
         clearHeldNotes();
+        resetScoreVelocity();
         resetButton.classList.remove("is-resetting");
         void resetButton.offsetWidth;
         resetButton.classList.add("is-resetting");
@@ -2032,8 +2621,8 @@
         transitioning = true;
         targetStage.classList.add("is-switching");
         swapTimer = window.setTimeout(() => {
-          target = randomTarget();
-          renderTarget(target);
+          target = [randomTarget()];
+          renderSightTarget(target[0]);
           targetStage.classList.remove("is-switching");
           transitioning = false;
         }, 300);
@@ -2082,6 +2671,8 @@
         setPitchMark(liveReading, note);
         velocityNumberEl.textContent = "力度 " + String(velocity).padStart(3, "0");
         velocityWordEl.textContent = velocityDescription(velocity);
+        scoreVelocityNumberEl.textContent = "力度 " + String(velocity).padStart(3, "0");
+        scoreVelocityWordEl.textContent = velocityDescription(velocity);
         velocityFillEl.style.width = Math.max(4, Math.min(100, (velocity / 127) * 100)).toFixed(1) + "%";
         liveZone.style.setProperty("--live-glow", `${Math.round(12 + (velocity / 127) * 28)}px`);
         liveZone.classList.add("has-note");
@@ -2558,8 +3149,8 @@
 
       // ---------------------------------- start -----------------------------------
 
-      target = randomTarget();
-      renderTarget(target);
+      target = [randomTarget()];
+      renderSightTarget(target[0]);
       updateCount(false);
       connectMidi();
     })();
