@@ -1928,20 +1928,39 @@
         return cleaned.length > 24 ? cleaned.slice(0, 23) + "…" : cleaned;
       }
 
-      // iOS wrappers can expose MIDIInputMap, a plain array, or a delayed
-      // CoreMIDI bridge. Read all three shapes defensively.
+      // iOS wrappers can expose MIDIInputMap, a plain array, a Map-like object,
+      // or a delayed CoreMIDI bridge. Read every shape defensively.
       function getMidiInputs() {
         if (!midiAccess || !midiAccess.inputs) return [];
         const collection = midiAccess.inputs;
-        let list = [];
-        if (typeof collection.values === "function") {
-          list = Array.from(collection.values());
-        } else if (Array.isArray(collection)) {
-          list = collection.slice();
-        } else if (typeof collection.length === "number") {
-          list = Array.from(collection);
+        const list = [];
+        const seen = new Set();
+        const pushInput = (input) => {
+          if (!input || typeof input !== "object") return;
+          const key = input.id || input;
+          if (seen.has(key)) return;
+          seen.add(key);
+          list.push(input);
+        };
+        try {
+          if (typeof collection.forEach === "function") {
+            collection.forEach((input) => pushInput(input));
+          } else if (typeof collection.values === "function") {
+            Array.from(collection.values()).forEach(pushInput);
+          } else if (Array.isArray(collection)) {
+            collection.forEach(pushInput);
+          } else if (typeof collection.length === "number") {
+            Array.from(collection).forEach(pushInput);
+          } else if (typeof Symbol !== "undefined" && collection[Symbol.iterator]) {
+            Array.from(collection).forEach(pushInput);
+          } else {
+            Object.values(collection).forEach(pushInput);
+          }
+        } catch (error) {
+          // A bridge can expose a getter that is not iterable yet. Keep the
+          // caller alive and let the one-second poll try again.
         }
-        return list.filter((input) => input && (!input.type || input.type === "input"));
+        return list.filter((input) => !input.type || input.type === "input");
       }
 
       function prepareMidiInput(input) {
