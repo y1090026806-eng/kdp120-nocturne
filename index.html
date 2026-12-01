@@ -648,6 +648,12 @@
     text-indent: 0.24em;
   }
 
+  .target.is-complete .note-letter {
+    color: var(--gold-bright);
+    font-size: clamp(72px, 10vh, 104px);
+    letter-spacing: 0;
+  }
+
   .card-foot {
     display: flex;
     align-items: flex-end;
@@ -697,6 +703,27 @@
     text-align: right;
     text-transform: uppercase;
     white-space: nowrap;
+  }
+
+  .guided-progress {
+    position: absolute;
+    right: clamp(21px, 2.4vw, 31px);
+    bottom: 0;
+    left: clamp(21px, 2.4vw, 31px);
+    z-index: 2;
+    height: 1px;
+    overflow: hidden;
+    background: rgba(225, 206, 172, 0.08);
+    pointer-events: none;
+  }
+
+  .guided-progress-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, rgba(215, 180, 121, 0.28), rgba(240, 212, 160, 0.78));
+    box-shadow: 0 0 10px rgba(222, 184, 118, 0.24);
+    transition: width 0.4s cubic-bezier(0.2, 0.7, 0.3, 1);
   }
 
   /* --------------------------------- live note -------------------------------- */
@@ -1163,6 +1190,58 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
+  /* A quieter version of the active glow, used only while a guided note is
+     waiting. It marks the key without repainting it. */
+  .white-key.is-guide,
+  .black-key.is-guide {
+    outline: 2px solid rgba(245, 216, 164, 0.72);
+    outline-offset: -3px;
+    animation: guidePulse 2.4s ease-in-out infinite;
+  }
+
+  .black-key.is-guide {
+    outline-offset: -2px;
+  }
+
+  .white-key.is-guide {
+    animation-name: guidePulseWhite;
+  }
+
+  .guide-dot {
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    z-index: 5;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(250, 225, 176, 0.96);
+    box-shadow: 0 0 8px rgba(239, 199, 132, 0.55);
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: guideDotPulse 2.4s ease-in-out infinite;
+  }
+
+  .white-key .guide-dot {
+    background: rgba(166, 116, 48, 0.94);
+    box-shadow: 0 0 7px rgba(211, 164, 91, 0.52);
+  }
+
+  @keyframes guidePulse {
+    0%, 100% { outline-color: rgba(235, 201, 144, 0.36); }
+    50% { outline-color: rgba(250, 226, 181, 0.9); }
+  }
+
+  @keyframes guidePulseWhite {
+    0%, 100% { outline-color: rgba(169, 122, 53, 0.32); }
+    50% { outline-color: rgba(198, 150, 79, 0.82); }
+  }
+
+  @keyframes guideDotPulse {
+    0%, 100% { opacity: 0.55; transform: translateX(-50%) scale(0.9); }
+    50% { opacity: 1; transform: translateX(-50%) scale(1.15); }
+  }
+
   /* ---------------------------------- motion ---------------------------------- */
 
   @keyframes atmosphereDrift {
@@ -1449,27 +1528,31 @@
           <span class="ripple ripple--three" aria-hidden="true"></span>
 
           <div class="card-head">
-            <div class="eyebrow">视奏盲测 <span class="eyebrow-en">SIGHT READING</span></div>
-            <div class="mode-switch" role="group" aria-label="练习音域">
+            <div class="eyebrow" id="eyebrowText"><span id="eyebrowLabel">视奏盲测</span> <span class="eyebrow-en" id="eyebrowEn">SIGHT READING</span></div>
+            <div class="mode-switch" role="group" aria-label="练习模式">
               <button class="mode-btn" type="button" data-mode="natural" aria-pressed="true" title="只出现白键自然音">白键</button>
               <button class="mode-btn" type="button" data-mode="chromatic" aria-pressed="false" title="包含全部十二个半音">全键</button>
+              <button class="mode-btn" type="button" data-mode="guided" aria-pressed="false" title="跟着《卡农》主题逐音练习">带练</button>
             </div>
           </div>
 
           <div class="target-stage" id="targetStage">
-            <div class="target-prompt">请弹奏</div>
+            <div class="target-prompt" id="targetPrompt">请弹奏</div>
             <div class="target note-mark" id="targetNote" aria-hidden="true">
               <span class="note-letter"></span><span class="note-acc" hidden></span><span class="note-oct"></span>
             </div>
-            <div class="target-sub">在琴上找到它，轻轻按下</div>
+            <div class="target-sub" id="targetSub">在琴上找到它，轻轻按下</div>
           </div>
 
           <div class="card-foot">
             <div class="count-wrap">
-              <span class="count-label">已识音符</span>
+              <span class="count-label" id="countLabel">已识音符</span>
               <span class="count" id="solvedCount">00</span>
             </div>
             <div class="range-label" id="rangeLabel">C2 — C6 · 白键</div>
+          </div>
+          <div class="guided-progress" id="guidedProgress" aria-hidden="true" hidden>
+            <span class="guided-progress-fill" id="guidedProgressFill"></span>
           </div>
         </section>
       </div>
@@ -1524,6 +1607,19 @@
       const HIGHEST_NOTE = 108; // C8
       const WHITE_COUNT = 52;
 
+      // 《卡农》主题右手单音，D 大调。每三个音是一组和声，最后一句归回主音。
+      const CANON_PHRASES = [
+        ["D", "第一乐句"], ["A", "第二乐句"], ["Bm", "第三乐句"],
+        ["F♯m", "第四乐句"], ["G", "第五乐句"], ["D", "第六乐句"],
+        ["G", "第七乐句"], ["A", "第八乐句"]
+      ];
+      const CANON_MELODY = [78, 76, 74, 73, 71, 69, 71, 73, 74, 73, 71, 69, 67, 66, 67, 69, 71, 73, 74, 73, 71, 69, 71, 73, 74];
+      const GUIDED_STEPS = CANON_MELODY.map((note, index) => {
+        const isFinal = index === CANON_MELODY.length - 1;
+        const phrase = isFinal ? ["D", "尾句 · 归主音"] : CANON_PHRASES[Math.floor(index / 3)];
+        return { note, chord: phrase[0], phrase: phrase[1] };
+      });
+
       const connectionEl = document.getElementById("connection");
       const statusLabelEl = document.getElementById("statusLabel");
       const statusSubEl = document.getElementById("statusSub");
@@ -1533,6 +1629,13 @@
       const targetAnnouncer = document.getElementById("targetAnnouncer");
       const solvedCountEl = document.getElementById("solvedCount");
       const rangeLabelEl = document.getElementById("rangeLabel");
+      const eyebrowLabelEl = document.getElementById("eyebrowLabel");
+      const eyebrowEnEl = document.getElementById("eyebrowEn");
+      const targetPromptEl = document.getElementById("targetPrompt");
+      const targetSubEl = document.getElementById("targetSub");
+      const countLabelEl = document.getElementById("countLabel");
+      const guidedProgressEl = document.getElementById("guidedProgress");
+      const guidedProgressFillEl = document.getElementById("guidedProgressFill");
       const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
       const resetButton = document.getElementById("resetButton");
       const whiteKeysEl = document.getElementById("whiteKeys");
@@ -1564,7 +1667,9 @@
         const accidental = el.querySelector(".note-acc");
         accidental.textContent = parts.accidental;
         accidental.hidden = !parts.accidental;
-        el.querySelector(".note-oct").textContent = String(parts.octave);
+        const octave = el.querySelector(".note-oct");
+        octave.textContent = String(parts.octave);
+        octave.hidden = false;
         el.setAttribute("aria-label", pitchText(note));
       }
 
@@ -1627,6 +1732,11 @@
       let swapTimer = 0;
       let cardTimer = 0;
       let missTimer = 0;
+      let guidedIndex = 0;
+      let guidedMisses = 0;
+      let guidedComplete = false;
+      let guidedTimer = 0;
+      let guidedTargetKey = null;
 
       function randomTarget() {
         const pool = [];
@@ -1642,6 +1752,143 @@
         setPitchMarkWithoutAnimation(targetNoteEl, note);
         targetAnnouncer.textContent = `请弹奏 ${pitchText(note)}`;
         targetNoteEl.setAttribute("aria-label", pitchText(note));
+      }
+
+      // ------------------------------ guided mode --------------------------------
+
+      function setGuideKey(note) {
+        clearGuideKey();
+        const key = keyElements.get(note);
+        if (!key) return;
+        key.classList.add("is-guide");
+        const dot = document.createElement("span");
+        dot.className = "guide-dot";
+        dot.setAttribute("aria-hidden", "true");
+        key.appendChild(dot);
+        guidedTargetKey = note;
+      }
+
+      function clearGuideKey() {
+        if (guidedTargetKey !== null) {
+          const key = keyElements.get(guidedTargetKey);
+          if (key) {
+            key.classList.remove("is-guide");
+            const dot = key.querySelector(".guide-dot");
+            if (dot) dot.remove();
+          }
+        }
+        guidedTargetKey = null;
+      }
+
+      function renderGuidedStep() {
+        const step = GUIDED_STEPS[guidedIndex];
+        target = step.note;
+        targetNoteEl.classList.remove("is-complete");
+        setPitchMarkWithoutAnimation(targetNoteEl, target);
+        targetPromptEl.textContent = "右手 · 卡农主题";
+        targetSubEl.textContent = `${step.phrase} · ${step.chord}`;
+        rangeLabelEl.textContent = `第 ${String(guidedIndex + 1).padStart(2, "0")} / ${GUIDED_STEPS.length} 音 · D 大调`;
+        guidedProgressEl.hidden = false;
+        guidedProgressFillEl.style.width = `${(guidedIndex / GUIDED_STEPS.length) * 100}%`;
+        setGuideKey(target);
+        targetAnnouncer.textContent = `卡农带练，第 ${guidedIndex + 1} 音，请弹奏 ${pitchText(target)}，${step.phrase}`;
+        targetNoteEl.setAttribute("aria-label", pitchText(target));
+      }
+
+      function beginGuided() {
+        window.clearTimeout(guidedTimer);
+        clearGuideKey();
+        guidedIndex = 0;
+        guidedMisses = 0;
+        guidedComplete = false;
+        transitioning = false;
+        targetStage.classList.remove("is-switching");
+        practiceCard.classList.remove("is-correct", "is-missed", "is-complete");
+        practiceCard.setAttribute("aria-label", "卡农主题带练");
+        eyebrowLabelEl.textContent = "卡农带练";
+        eyebrowEnEl.textContent = "CANON IN D";
+        countLabelEl.textContent = "已弹音符";
+        guidedProgressEl.hidden = false;
+        guidedProgressFillEl.style.width = "0%";
+        solved = 0;
+        updateCount(false);
+        renderGuidedStep();
+      }
+
+      function restoreSightUi() {
+        clearGuideKey();
+        guidedProgressEl.hidden = true;
+        guidedProgressFillEl.style.width = "0%";
+        targetPromptEl.textContent = "请弹奏";
+        targetSubEl.textContent = "在琴上找到它，轻轻按下";
+        eyebrowLabelEl.textContent = "视奏盲测";
+        eyebrowEnEl.textContent = "SIGHT READING";
+        countLabelEl.textContent = "已识音符";
+        targetNoteEl.classList.remove("is-complete");
+        practiceCard.classList.remove("is-complete");
+        practiceCard.setAttribute("aria-label", "视奏盲测练习");
+        rangeLabelEl.textContent = mode === "natural" ? "C2 — C6 · 白键" : "C2 — C6 · 全键";
+      }
+
+      function leaveGuided() {
+        window.clearTimeout(guidedTimer);
+        guidedComplete = false;
+        clearGuideKey();
+        restoreSightUi();
+      }
+
+      function finishGuided() {
+        window.clearTimeout(guidedTimer);
+        guidedComplete = true;
+        transitioning = false;
+        target = null;
+        targetStage.classList.remove("is-switching");
+        clearGuideKey();
+        targetPromptEl.textContent = "曲目完成";
+        targetSubEl.textContent = `${GUIDED_STEPS.length} 音 · ${guidedMisses === 0 ? "零错音" : "错音 " + guidedMisses}`;
+        rangeLabelEl.textContent = "D 大调 · 右手旋律";
+        countLabelEl.textContent = "已弹音符";
+        targetNoteEl.classList.add("is-complete");
+        targetNoteEl.querySelector(".note-letter").textContent = "终";
+        const accidental = targetNoteEl.querySelector(".note-acc");
+        accidental.textContent = "";
+        accidental.hidden = true;
+        targetNoteEl.querySelector(".note-oct").hidden = true;
+        targetNoteEl.setAttribute("aria-label", "卡农带练完成");
+        guidedProgressFillEl.style.width = "100%";
+        solved = GUIDED_STEPS.length;
+        updateCount(false);
+        targetAnnouncer.textContent = `卡农主题完成，共 ${GUIDED_STEPS.length} 音，${guidedMisses === 0 ? "零错音" : "错音 " + guidedMisses}`;
+        practiceCard.classList.remove("is-missed");
+        triggerCardClass("is-correct", 2600);
+        practiceCard.setAttribute("aria-label", "卡农带练完成");
+      }
+
+      function registerGuidedSuccess() {
+        solved += 1;
+        updateCount(true);
+        triggerCardClass("is-correct", 1300);
+        practiceCard.classList.remove("is-missed");
+        transitioning = true;
+        window.clearTimeout(guidedTimer);
+        targetStage.classList.add("is-switching");
+
+        if (guidedIndex >= GUIDED_STEPS.length - 1) {
+          guidedTimer = window.setTimeout(finishGuided, 420);
+          return;
+        }
+
+        guidedTimer = window.setTimeout(() => {
+          guidedIndex += 1;
+          renderGuidedStep();
+          targetStage.classList.remove("is-switching");
+          transitioning = false;
+        }, 210);
+      }
+
+      function registerGuidedMiss(note) {
+        guidedMisses += 1;
+        registerMiss(note);
       }
 
       function updateCount(animate) {
@@ -1708,6 +1955,16 @@
       }
 
       function evaluateNote(note) {
+        if (mode === "guided") {
+          if (guidedComplete || transitioning || target === null) return;
+          if (note === target) {
+            registerGuidedSuccess();
+          } else {
+            registerGuidedMiss(note);
+          }
+          return;
+        }
+
         if (transitioning || target === null) return;
         if (note === target) {
           registerSuccess();
@@ -1721,6 +1978,7 @@
         window.clearTimeout(swapTimer);
         window.clearTimeout(cardTimer);
         window.clearTimeout(missTimer);
+        window.clearTimeout(guidedTimer);
         practiceCard.classList.remove("is-correct", "is-missed");
         targetStage.classList.remove("is-switching");
         transitioning = false;
@@ -1735,9 +1993,16 @@
           modeButtons.forEach((item) => {
             item.setAttribute("aria-pressed", String(item.dataset.mode === mode));
           });
-          rangeLabelEl.textContent = mode === "natural" ? "C2 — C6 · 白键" : "C2 — C6 · 全键";
-
           cancelPendingExercise();
+
+          if (mode === "guided") {
+            beginGuided();
+            return;
+          }
+
+          leaveGuided();
+          solved = 0;
+          updateCount(false);
           transitioning = true;
           targetStage.classList.add("is-switching");
           swapTimer = window.setTimeout(() => {
@@ -1752,13 +2017,18 @@
       resetButton.addEventListener("click", () => {
         cancelPendingExercise();
         clearHeldNotes();
-        solved = 0;
-        updateCount(false);
         resetButton.classList.remove("is-resetting");
         void resetButton.offsetWidth;
         resetButton.classList.add("is-resetting");
         window.setTimeout(() => resetButton.classList.remove("is-resetting"), 700);
 
+        if (mode === "guided") {
+          beginGuided();
+          return;
+        }
+
+        solved = 0;
+        updateCount(false);
         transitioning = true;
         targetStage.classList.add("is-switching");
         swapTimer = window.setTimeout(() => {
