@@ -1,0 +1,19 @@
+{
+  "name": "夜曲 · KDP120 静谧音乐沙龙",
+  "short_name": "夜曲 KDP120",
+  "description": "Kawai KDP120 电钢琴五线谱视奏与真音律曲目带练系统",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#06090e",
+  "theme_color": "#06090e",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23080d14'/%3E%3Crect x='14' y='14' width='164' height='164' rx='26' fill='none' stroke='%23d7b479' stroke-opacity='.35' stroke-width='2'/%3E%3Ccircle cx='96' cy='106' r='22' transform='rotate(-18 96 106)' fill='%23f0d4a0'/%3E%3Cline x1='114' y1='104' x2='114' y2='44' stroke='%23f0d4a0' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
