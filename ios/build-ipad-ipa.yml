@@ -1,0 +1,95 @@
+name: Build iPad App IPA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipad-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned iPad IPA (macOS Xcode)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Ensure XcodeGen is Installed
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+          xcodebuild -version
+
+      - name: Generate Xcode Project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Compile Unsigned Release iOS App
+        run: |
+          xcodebuild \
+            -project ios/NocturneKDP120.xcodeproj \
+            -scheme NocturneKDP120 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Verify Bundled Assets & Package Unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="ios/DerivedData/Build/Products/Release-iphoneos/NocturneKDP120.app"
+          test -d "${APP_PATH}"
+          test -f "${APP_PATH}/NocturneKDP120"
+          test -f "${APP_PATH}/Info.plist"
+          test -f "${APP_PATH}/WebAssets/index.html"
+          test -f "${APP_PATH}/WebAssets/scores/manifest.json"
+
+          rm -rf build_ipa
+          mkdir -p build_ipa/Payload
+          cp -R "${APP_PATH}" build_ipa/Payload/NocturneKDP120.app
+          (cd build_ipa && zip -qry Nocturne-KDP120.ipa Payload)
+          ls -lh build_ipa/Nocturne-KDP120.ipa
+
+      - name: Upload IPA to Actions Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nocturne-KDP120-iPad-IPA
+          path: build_ipa/Nocturne-KDP120.ipa
+          if-no-files-found: error
+
+      - name: Publish Direct-Download IPA to GitHub Releases (ipad-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="ipad-latest"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          NOTES="夜曲 · KDP120 电钢琴五线谱视奏与带练系统 iPad 原生安装包（未签名 .ipa，支持 Windows Sideloadly / AltStore 免费 Apple ID 自签名安装，内置苹果原生 CoreMIDI 蓝牙直连面板）。对应提交：${SHORT_SHA}"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" build_ipa/Nocturne-KDP120.ipa --clobber
+            gh release edit "${TAG}" \
+              --title "夜曲 · KDP120 iPad 安装包 (最新版)" \
+              --notes "${NOTES}"
+          else
+            gh release create "${TAG}" build_ipa/Nocturne-KDP120.ipa \
+              --target "${GITHUB_SHA}" \
+              --title "夜曲 · KDP120 iPad 安装包 (最新版)" \
+              --notes "${NOTES}"
+          fi

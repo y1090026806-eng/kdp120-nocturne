@@ -1,62 +1,69 @@
-# 夜曲 · KDP120 电钢琴学习项目（v9.0 自由曲谱上传与同步版）
+# 夜曲 · KDP120 电钢琴学习项目（v10.0 原生 iPad App & 网页双端版）
 
-面向 **Kawai KDP120 电钢琴 + iPad 横屏（Web MIDI Browser 蓝牙连接）** 打造的五线谱视奏与真音律曲目带练系统。零外部依赖、支持 PWA 离线缓存与免缓存后缀自动更新。
+面向 **Kawai KDP120 电钢琴 + iPad 横屏** 打造的五线谱视奏与真音律曲目带练系统。同一套零外部依赖核心同时支持 **原生 iPad App（内置苹果 `CoreMIDI` 一键蓝牙连琴）** 与 **网页离线 PWA 版**。
 
-## 线上地址与目录结构
+## 线上地址与安装包下载
 
-- **固定线上入口**（无需再加 `?v=7` 等后缀）：`https://y1090026806-eng.github.io/kdp120-nocturne/`
-- **唯一 Git 仓库根目录**：`D:\电钢琴学习项目\`（直接对应 `https://github.com/y1090026806-eng/kdp120-nocturne`）
-  - `index.html`：唯一维护真源（内联全部 CSS / 矢量五线谱 SVG / MusicXML·MXL·MIDI 解析器 / IndexedDB 曲库 / Web Audio 音源 / Web MIDI 桥接）
-  - `scores/`：**电脑 → iPad 同步曲库目录**（放入 `.mxl` / `.musicxml` / `.xml` / `.mid` / `.midi` / `.json`，运行 `deploy.ps1` 自动生成 `scores/manifest.json` 并推送）
-  - `sw.js`：网络优先（`cache: "no-cache"`）+ 离线兜底 Service Worker，在线自动拉取最新版，断网/TLS 抖动自动回退本地缓存
-  - `manifest.webmanifest`：iPad 添加至主屏幕全屏横屏配置
-- **本地双击便捷副本**：`D:\电钢琴学习项目\nocturne-kdp120.html`（由 `deploy.ps1` 自动从 `index.html` 同步，已加入 `.gitignore` 不重复上传）
-- **自动化回归测试套件**：`D:\电钢琴学习项目\tests\verify-kdp120.mjs`
-- **一键验证与发布脚本**：`D:\电钢琴学习项目\deploy.ps1`
-- **历史归档与私有记录**：`_archive/`、`对话记录/`（已通过 `.gitignore` 隔离，不进入公开仓库）
+- **原生 iPad 安装包直链（最新 `.ipa`）**：`https://github.com/y1090026806-eng/kdp120-nocturne/releases/download/ipad-latest/Nocturne-KDP120.ipa`
+- **固定线上网页入口**：`https://y1090026806-eng.github.io/kdp120-nocturne/`
+- **唯一 Git 仓库根目录**：`D:\电钢琴学习项目\`（对应 `https://github.com/y1090026806-eng/kdp120-nocturne`）
+  - `index.html`：唯一维护真源（同时驱动网页版与 iPad 原生 App，内联全部 CSS / 矢量五线谱 SVG / MusicXML·MXL·MIDI 解析器 / Web Audio 音源 / MIDI 桥接）
+  - `ios/`：**原生 iPad App 工程源码**（Swift + `WKWebView` + 苹果 `CoreMIDI` / `CABTMIDICentralViewController` 原生蓝牙配对面板 + 原生屏幕常亮 + 静音键正常发声 + 原生文件导入/分享与离线云端同步）
+  - `.github/workflows/build-ipad-ipa.yml`：**GitHub Actions 云端虚拟 Mac 自动打包工作流**（在 Windows 电脑修改代码并推送后，云端自动用 Xcode 编译未签名 `.ipa` 并发布到 `ipad-latest`）
+  - `scores/`：**电脑 → iPad 无线同步曲库目录**（放入 `.mxl` / `.musicxml` / `.xml` / `.mid` / `.midi` / `.json`，运行 `deploy.ps1` 自动推送；iPad App 内点击「曲库 → 刷新」即可无线拉取并永久离线缓存，无需重新安装 App）
+  - `sw.js` / `manifest.webmanifest`：网页版网络优先 + 离线兜底配置
+  - `tests/verify-kdp120.mjs`：覆盖网页端与 Swift 原生桥接的双端自动化回归测试套件
+  - `deploy.ps1`：一键验证、同步与发布脚本
 
-## 核心功能（v9.0）
+---
 
-1. **自由上传琴谱 & 双通道电脑 ↔ iPad 同步**
-   - **纯前端离线解析**：支持 **MusicXML**（`.mxl` 压缩格式 / `.musicxml` / `.xml`）、**标准 MIDI**（`.mid` / `.midi`）及本项目 **`.json` 曲谱包**；桌面端支持直接拖拽文件到窗口。
-   - **导入预览与微调弹窗**：支持试听前 4 小节、改名与 BPM、左右手轨道分配（单轨可按 C4 等分界音自动拆左右手）、MIDI 节奏规整（十六分/八分）及一键 **「移至 C 大调」**。
-   - **双通道同步**：网页上传自动离线保存至本机 `IndexedDB`（支持导出 `.json` / 删除）；把琴谱放到电脑 `scores/` 文件夹后跑一次 `deploy.ps1`，iPad 打开即自动出现在 **「曲库 → 同步曲库」**。
-2. **多声部矢量五线谱引擎升级**
-   - 支持 **单手柱式和弦**（共享符干、二度音错位避让、临时升降号错列）。
-   - 支持 **完整大小调调号（7♯–7♭）与小节内临时升降/还原号（`♮`）**。
-   - 支持 **十六分音符双符杠与局部短杠、跨拍/跨小节延音线（Tie，跟音无需重复敲击）**。
-   - 新增 **「选小节」自定义任意第 X–Y 小节循环精练**。
-3. **真正有音律的三种曲目带练方式**
-   - **♪ 听示范**：内置 Web Audio 暖音毛毡钢琴合成器与轻柔木鱼节拍，配合 60fps 平滑滚谱与 88 键动态亮起，练前先听懂完整节奏与和声。
-   - **跟音识谱**：适合初学认谱找键。真实还原全音符、附点二分、二分、附点四分、四分、八分/十六分连音符杠与休止符；**左右手声部真正独立**；双手同拍与和弦先按对一音立即变翠绿提示。
-   - **定速律动**：按下 `▶ 开始律动`（或直接弹下首拍目标音）即给出一小节预备拍倒数，随后游标按设定 `BPM` 稳定推进，实时判定 **精准合拍 / 稍快 / 稍慢**，结束给出音准与合拍率统计。
-4. **内置四首渐进式正统和声曲目 + 示例同步曲目**
-   - ★☆☆ **贝多芬《欢乐颂》**（`4/4` · C 大调固定五指手位）
-   - ★★☆ **帕赫贝尔《卡农 · 渐进三变奏》**（`4/4` · C 大调 · 13 小节）
-   - ★★☆ **巴赫《G 大调小步舞曲》**（`3/4` · `1♯` 调号）
-   - ★★★ **肖邦《夜曲 Op.9 No.2 主题》**（`3/4` · 弱起与 `B♭` 色彩和声）
-   - 同步示例：**勃拉姆斯《摇篮曲》**（`scores/brahms-lullaby.musicxml` · `3/4` · F 大调 `1♭` · 含和弦、延音线与还原号）
-5. **全谱表五线谱视奏训练 & KDP120 蓝牙 MIDI 加固**
-   - 高音 / 低音 / 大谱表视奏，全键模式随机考核 `♯` 与 `♭`。
-   - 保留 iOS Web MIDI Browser 的 `forEach-only`、延迟端口轮询、`open()` 激活、中文 `蓝牙` 端口识别、双端口 55ms 防重与跨端口防卡键保护、多字节合并包 / Running Status 流式解析与屏幕常亮锁。
+## Windows 电脑安装原生 iPad App 指南（免费 Apple ID 自签名）
 
-## iPad 连接与使用提示
+无需 Mac 电脑，无需购买开发者账号，使用免费工具 **Sideloadly**（首次最快）或 **AltStore**（支持同 Wi-Fi 自动续签）即可安装：
 
-1. 在 iPad 打开 **Web MIDI Browser**，在应用内蓝牙 MIDI 菜单连接 `KDP120G`（连接后请关闭应用自带的 MIDI Monitor 标签页）。
-2. 打开 `https://y1090026806-eng.github.io/kdp120-nocturne/`，左上角显示 **KDP120 已连接** 即可开始弹奏。
-3. 建议先点 **「♪ 听示范」** 听一遍曲子律动，再用 **「跟音识谱」**（可分段点 `主题 1–4` 单句循环）熟悉指法，最后切到 **「定速律动」** 跟节拍完整合奏。
+### 方法一：使用 Sideloadly 安装（操作最简单，推荐首次体验）
 
-## 本地常驻快捷启动器
+1. **准备工作（仅首次需要）**
+   - 在 Windows 电脑确保已安装**苹果官网非微软商店版**的 **iTunes** 和 **iCloud**（Sideloadly 需要苹果官方驱动连接 iPad）。
+   - 下载并打开免费工具 **Sideloadly**（官网 `https://sideloadly.io/`）。
+   - 在 iPad 上打开 **设置 → 隐私与安全性 → 开发者模式**（拉到最底部开启并按提示重启 iPad；iPadOS 16 及以上自签名 App 必开）。
+2. **一键签名安装**
+   - 下载最新安装包：`https://github.com/y1090026806-eng/kdp120-nocturne/releases/download/ipad-latest/Nocturne-KDP120.ipa`
+   - 用数据线将 iPad 连接到 Windows 电脑（iPad 弹窗点「信任此电脑」）。
+   - 把下载好的 `Nocturne-KDP120.ipa` 拖进 Sideloadly 左上角的 `IPA` 图标框。
+   - 在 `Apple ID` 栏输入你自己的普通 Apple ID 邮箱，点击 **Start**（首次会提示输入密码和手机双重验证码，用于向苹果服务器申请个人免费开发证书）。
+   - 等待进度条显示 `Done`，iPad 桌面就会出现黑金音符图标 **「夜曲 KDP120」**！
+3. **首次信任证书**
+   - 在 iPad 打开 **设置 → 通用 → VPN 与设备管理**，点开你的 Apple ID 开发者应用，点击 **信任**。
+   - *续签提示*：苹果限制免费账号签名的 App 有效期为 7 天；Sideloadly 默认开启后台守护（Wi-Fi 自动续签），即使满 7 天打不开，**千万不要删除桌面上的 App**，直接连电脑用 Sideloadly 再点一次 `Start` 覆盖重签即可，曲库数据 100% 保留（且自动备份在 iPad「文件 → 我的 iPad → 夜曲 KDP120」中）。
 
-双击桌面快捷方式 **「夜曲 KDP120」**（或直接运行项目根目录的 `launch-nocturne.vbs`），即可静默启动本地常驻服务并打开 `http://127.0.0.1:8787/`：
+### 方法二：使用 AltStore 安装（适合长期无线自动续签）
 
-- 固定地址 `http://127.0.0.1:8787/`：Chrome 会**持久记住 MIDI 授权**与本机上传保存在 `IndexedDB` 的琴谱，同时也能正常测试 `scores/` 同步曲库。
-- 全程无黑框、后台常驻运行；再次双击桌面快捷方式会直接复用已在运行的服务并立即打开页面。
-- 响应禁用缓存（`Cache-Control: no-store`），修改代码后按 `F5` 刷新即可看到最新效果。
+1. 在 Windows 电脑安装 **AltServer**（官网 `https://altstore.io/`），连线给 iPad 装上 **AltStore**。
+2. 在 iPad 的 Safari 直接下载 `Nocturne-KDP120.ipa`，打开 iPad 上的 **AltStore → My Apps → 左上角 `+`** 选择该 `.ipa` 安装即可。只要电脑开着且与 iPad 在同一 Wi-Fi 下，AltStore 会在后台自动完成 7 天续签。
 
-## 开发更新流程
+---
 
-修改 `index.html` 或项目文件后，在 PowerShell 运行：
+## 原生 iPad App 连接 KDP120 与传谱使用说明
+
+1. **一步蓝牙连接 KDP120**：
+   - 打开 KDP120 电源（切勿在 iPad 系统设置里配对）。
+   - 打开桌面上的 **「夜曲 KDP120」** App，直接点左上角 **「点击蓝牙连接 KDP120」**，在弹出的苹果原生蓝牙面板中点一下 `KDP120G` 使其变为已连接，点右上角 **完成**，左上角即亮起金色 **● KDP120 已连接**！（若使用 USB 转接线连接 iPad，则是即插即用。）
+2. **三种导入琴谱方式**：
+   - **应用内选文件**：点 `+ 上传琴谱`，直接从 iPad「文件 / iCloud」选择 `.mxl` / `.musicxml` / `.mid` / `.json`。
+   - **微信 / 隔空投送直达**：在微信或文件里收到曲谱文件，点 **用其他应用打开 → 夜曲 KDP120**，直接弹出导入预览与移调面板。
+   - **电脑无线批量同步**：把琴谱放入 Windows 电脑的 `D:\电钢琴学习项目\scores\` 文件夹并运行 `deploy.ps1`；iPad 打开 App（联网时启动会自动拉取，也可点「曲库 → 同步曲库 → 刷新」），新曲谱就会永久离线缓存在 iPad 本机，**无需重新打包安装 `.ipa`**。
+
+---
+
+## 网页版备用连接方式（免装 App 时）
+
+1. 在 iPad 打开 **Web MIDI Browser**，在应用蓝牙 MIDI 菜单连接 `KDP120G`（连接后关闭应用自带的 MIDI Monitor 标签页）。
+2. 访问 `https://y1090026806-eng.github.io/kdp120-nocturne/` 即可使用。
+
+## 本地开发与发布命令
+
+双击 `launch-nocturne.vbs` 可启动本地常驻调试服务 `http://127.0.0.1:8787/`。修改后在 PowerShell 运行以下命令即可自动运行双端回归测试、同步线上网页并触发 GitHub 云端自动重新编译最新 `.ipa`：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -Message "描述本次改动"

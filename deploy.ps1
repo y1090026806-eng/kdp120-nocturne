@@ -67,7 +67,13 @@ git -C "$Root" add -A
 $status = git -C "$Root" status --porcelain
 if ($status) {
   git -C "$Root" commit -m $Message
+  if ($LASTEXITCODE -ne 0) {
+    throw "Git commit failed."
+  }
   git -C "$Root" push origin main
+  if ($LASTEXITCODE -ne 0) {
+    throw "Git push to origin/main failed."
+  }
   Write-Host "Deployed successfully to https://y1090026806-eng.github.io/kdp120-nocturne/" -ForegroundColor Green
 } else {
   Write-Host "No changes to deploy." -ForegroundColor Yellow

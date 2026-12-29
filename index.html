@@ -331,6 +331,13 @@
     cursor: pointer;
   }
 
+  .popover-btn.is-primary {
+    color: #11161d;
+    font-weight: 600;
+    border-color: rgba(244, 216, 163, 0.65);
+    background: linear-gradient(180deg, #f3d8a4 0%, #d5b071 100%);
+  }
+
   /* ---------------------------------- Stage & Card ---------------------------------- */
 
   .stage {
@@ -1546,8 +1553,9 @@
           <div>当前状态：<strong id="diagStateText">正在初始化</strong></div>
           <div>最近信号：<span id="diagLastMsg">尚未收到琴键信号</span></div>
           <div class="midi-port-list" id="diagPortList">正在扫描 MIDI 输入端口…</div>
-          <div style="font-size:11.5px;color:var(--muted);">提示：iPad 请用 Web MIDI Browser 打开，在应用设备菜单连接 KDP120G，并关闭应用自带的 MIDI Monitor 页面。</div>
+          <div id="midiPopoverHint" style="font-size:11.5px;color:var(--muted);">提示：iPad 网页版请用 Web MIDI Browser 打开；或安装「夜曲 KDP120」原生 iPad App 一步直连蓝牙。</div>
           <div class="midi-popover-actions">
+            <button class="popover-btn is-primary" id="blePairBtn" type="button" hidden>蓝牙连接 KDP120</button>
             <button class="popover-btn" id="rescanMidiBtn" type="button">重新扫描端口</button>
           </div>
         </div>
@@ -1561,7 +1569,7 @@
       <div class="top-tools">
         <button class="icon-pill" id="wakeLockBtn" type="button" aria-pressed="false" title="练琴时保持 iPad 屏幕常亮不锁屏">常亮</button>
         <button class="icon-pill" id="resetBtn" type="button" title="从头重置当前练习">↻ 重置</button>
-        <span class="version-tag" id="versionTag">v9.0</span>
+        <span class="version-tag" id="versionTag">v10.0</span>
       </div>
     </header>
 
@@ -2588,11 +2596,17 @@
       // 4. DOM Elements & 88-Key Piano Construction
       // =========================================================================
 
+      const nativeBridge = window.NocturneNative && window.NocturneNative.isNativeApp ? window.NocturneNative : null;
+      const isNativeApp = Boolean(nativeBridge);
+      const REMOTE_SCORES_BASE = "https://y1090026806-eng.github.io/kdp120-nocturne/scores";
+
       const connectionBtn = document.getElementById("connectionBtn");
       const statusLabelEl = document.getElementById("statusLabel");
       const statusSubEl = document.getElementById("statusSub");
       const midiPopover = document.getElementById("midiPopover");
+      const midiPopoverHint = document.getElementById("midiPopoverHint");
       const closePopoverBtn = document.getElementById("closePopoverBtn");
+      const blePairBtn = document.getElementById("blePairBtn");
       const rescanMidiBtn = document.getElementById("rescanMidiBtn");
       const diagStateText = document.getElementById("diagStateText");
       const diagLastMsg = document.getElementById("diagLastMsg");
@@ -4112,6 +4126,7 @@
 
       let midiAccess = null;
       let midiConnected = false;
+      let sawRealMidiSignal = false;
       let midiRequestInFlight = false;
       let midiPermissionBlocked = false;
       let midiPollTimer = 0;
@@ -4204,29 +4219,41 @@
 
       function refreshMidiStatus() {
         if (!midiAccess) return;
+        const wasConnected = midiConnected;
         const inputs = getMidiInputs();
         inputs.forEach(prepareMidiInput);
         updateDiagnosticPorts(inputs);
 
-        if (!inputs.length) {
-          setConnectionUI("waiting", "等待连接琴键", "请开启 KDP120 蓝牙或连接 USB");
+        const isIdleNetworkSession = (i) => /^(session\s*\d+|网络会话\s*\d+)$/i.test(String(i.name || "").trim());
+        const usableInputs = isNativeApp && !sawRealMidiSignal
+          ? inputs.filter((i) => !isIdleNetworkSession(i))
+          : inputs;
+
+        if (!usableInputs.length) {
+          if (isNativeApp) {
+            setConnectionUI("waiting", "点击蓝牙连接 KDP120", "支持蓝牙 MIDI 配对或 USB 直连");
+          } else {
+            setConnectionUI("waiting", "等待连接琴键", "请开启 KDP120 蓝牙或连接 USB");
+          }
           return;
         }
 
         const isKawai = (i) => /kawai|kdp[\s_-]*120/i.test(`${i.manufacturer || ""} ${i.name || ""}`);
         const isBle = (i) => /蓝牙|bluetooth|midi[\s_-]*over[\s_-]*ble|\bble\b/i.test(`${i.manufacturer || ""} ${i.name || ""}`);
-        const matched = inputs.find(isKawai) || inputs.find(isBle);
+        const matched = usableInputs.find(isKawai) || usableInputs.find(isBle);
 
         if (matched) {
-          setConnectionUI("connected", "KDP120 已连接", "蓝牙 / MIDI 输入就绪");
-          return;
+          setConnectionUI("connected", "KDP120 已连接", isNativeApp ? "原生 CoreMIDI · 准备就绪" : "蓝牙 / MIDI 输入就绪");
+        } else if (usableInputs.length === 1) {
+          const shortName = String(usableInputs[0].name || "MIDI 键盘").trim().slice(0, 18);
+          setConnectionUI("connected", `${shortName} 已连接`, isNativeApp ? "原生 CoreMIDI · 准备就绪" : "MIDI 输入 · 准备就绪");
+        } else {
+          setConnectionUI("connected", `${usableInputs.length} 个 MIDI 端口就绪`, "多端口防重保护已开启");
         }
-        if (inputs.length === 1) {
-          const shortName = String(inputs[0].name || "MIDI 键盘").trim().slice(0, 18);
-          setConnectionUI("connected", `${shortName} 已连接`, "MIDI 输入 · 准备就绪");
-          return;
+
+        if (isNativeApp && !wasConnected && midiConnected && !midiPopover.hidden) {
+          midiPopover.hidden = true;
         }
-        setConnectionUI("connected", `${inputs.length} 个 MIDI 端口就绪`, "多端口防重保护已开启");
       }
 
       // Multi-message & Running-Status aware MIDI byte stream parser!
@@ -4320,8 +4347,11 @@
           i += 1;
         }
 
-        if (sawChannelMsg && !midiConnected) {
-          setConnectionUI("connected", "KDP120 已连接", "蓝牙 / MIDI 输入就绪");
+        if (sawChannelMsg) {
+          sawRealMidiSignal = true;
+          if (!midiConnected) {
+            setConnectionUI("connected", "KDP120 已连接", isNativeApp ? "原生 CoreMIDI · 准备就绪" : "蓝牙 / MIDI 输入就绪");
+          }
         }
       }
 
@@ -4439,7 +4469,18 @@
       let wakeLockSentinel = null;
       let wakeLockWanted = true;
 
+      if (isNativeApp) {
+        blePairBtn.hidden = false;
+        midiPopoverHint.textContent = "提示：开启 KDP120 电源后，点击下方「蓝牙连接 KDP120」在系统面板中点选 KDP120G 即可；插入 USB 线则自动识别。";
+        wakeLockBtn.setAttribute("aria-pressed", "true");
+      }
+
       async function requestWakeLock() {
+        if (isNativeApp) {
+          nativeBridge.setKeepScreenOn(wakeLockWanted).catch(() => {});
+          wakeLockBtn.setAttribute("aria-pressed", String(wakeLockWanted));
+          return;
+        }
         if (!("wakeLock" in navigator) || !wakeLockWanted || document.hidden) return;
         if (wakeLockSentinel && !wakeLockSentinel.released) return;
         try {
@@ -4455,6 +4496,11 @@
 
       wakeLockBtn.addEventListener("click", async () => {
         wakeLockWanted = !wakeLockWanted;
+        if (isNativeApp) {
+          await nativeBridge.setKeepScreenOn(wakeLockWanted).catch(() => {});
+          wakeLockBtn.setAttribute("aria-pressed", String(wakeLockWanted));
+          return;
+        }
         if (wakeLockWanted) {
           await requestWakeLock();
         } else if (wakeLockSentinel) {
@@ -4469,6 +4515,12 @@
       // =========================================================================
 
       connectionBtn.addEventListener("click", () => {
+        if (isNativeApp && !midiConnected && midiPopover.hidden) {
+          midiPopover.hidden = false;
+          refreshMidiStatus();
+          nativeBridge.openBluetoothPairing().catch(() => {});
+          return;
+        }
         midiPopover.hidden = !midiPopover.hidden;
         if (!midiPopover.hidden) {
           if (!midiAccess) {
@@ -4480,6 +4532,12 @@
         }
       });
 
+      blePairBtn.addEventListener("click", () => {
+        if (isNativeApp) {
+          nativeBridge.openBluetoothPairing().catch(() => {});
+        }
+      });
+
       closePopoverBtn.addEventListener("click", () => {
         midiPopover.hidden = true;
       });
@@ -4487,6 +4545,9 @@
       rescanMidiBtn.addEventListener("click", () => {
         midiPermissionBlocked = false;
         lastForceReconnectAt = Date.now();
+        if (isNativeApp) {
+          nativeBridge.rescanMidi().then(() => refreshMidiStatus()).catch(() => {});
+        }
         connectMidi(true);
       });
 
@@ -4721,8 +4782,8 @@
       window.addEventListener("pagehide", clearAllHeldNotes);
       window.addEventListener("blur", clearAllHeldNotes);
 
-      // Register Network-First PWA Service Worker when hosted over HTTPS / localhost
-      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      // Register Network-First PWA Service Worker when hosted over HTTPS / localhost (skip inside native iPad App)
+      if (!isNativeApp && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("./sw.js").catch(() => {});
         });
@@ -4776,19 +4837,38 @@
 
         return {
           async list() {
+            if (isNativeApp) {
+              try {
+                const diskItems = await nativeBridge.loadCustomScores();
+                if (Array.isArray(diskItems) && diskItems.length > 0) {
+                  return diskItems;
+                }
+              } catch (_) {}
+            }
             try {
               const db = await openDB();
-              return await new Promise((resolve, reject) => {
+              const idbItems = await new Promise((resolve, reject) => {
                 const tx = db.transaction(STORE, "readonly");
                 const req = tx.objectStore(STORE).getAll();
                 req.onsuccess = () => resolve(req.result || []);
                 req.onerror = () => reject(req.error);
               });
+              if (isNativeApp && idbItems.length > 0) {
+                nativeBridge.saveCustomScores(idbItems).catch(() => {});
+              }
+              return idbItems;
             } catch (_) {
               return lsRead();
             }
           },
           async put(song) {
+            if (isNativeApp) {
+              try {
+                const current = (await nativeBridge.loadCustomScores()).filter((x) => x && x.id !== song.id);
+                current.push(song);
+                await nativeBridge.saveCustomScores(current);
+              } catch (_) {}
+            }
             try {
               const db = await openDB();
               await new Promise((resolve, reject) => {
@@ -4804,6 +4884,12 @@
             }
           },
           async remove(id) {
+            if (isNativeApp) {
+              try {
+                const next = (await nativeBridge.loadCustomScores()).filter((x) => x && x.id !== id);
+                await nativeBridge.saveCustomScores(next);
+              } catch (_) {}
+            }
             try {
               const db = await openDB();
               await new Promise((resolve, reject) => {
@@ -5522,11 +5608,23 @@
         return song;
       }
 
-      // --- 15.7 Synced Manifest Loader (scores/manifest.json) ---
-      async function loadSyncedManifest() {
+      // --- 15.7 Synced Manifest Loader (scores/manifest.json + iPad Wireless Cloud Sync) ---
+      async function loadSyncedManifest(pullRemoteOnNative = false) {
         if (location.protocol === "file:") {
           state.syncedEntries = [];
           return;
+        }
+        if (isNativeApp && pullRemoteOnNative) {
+          try {
+            const remote = await nativeBridge.syncRemoteScores(REMOTE_SCORES_BASE);
+            if (remote && Array.isArray(remote.items)) {
+              state.syncedCache.clear();
+              state.syncedEntries = remote.items;
+              return;
+            }
+          } catch (_) {
+            // Fall back to offline cached / bundled manifest below
+          }
         }
         try {
           const res = await fetch("./scores/manifest.json", { cache: "no-cache" });
@@ -5566,6 +5664,7 @@
 
       // --- 15.8 Library Modal Rendering ---
       function exportSongJson(song) {
+        const cleanFileName = `${(song.title || "score").replace(/[\\/:*?"<>|]/g, "_")}.json`;
         const payload = JSON.stringify(
           {
             title: song.title,
@@ -5578,11 +5677,17 @@
           null,
           2
         );
+        if (isNativeApp) {
+          nativeBridge.exportFile(cleanFileName, payload).catch((err) => {
+            showToast((err && err.message) || "导出失败", "miss");
+          });
+          return;
+        }
         const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${(song.title || "score").replace(/[\\/:*?"<>|]/g, "_")}.json`;
+        a.download = cleanFileName;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -5772,11 +5877,18 @@
         importModal.hidden = true;
       }
 
-      async function handleIncomingFile(file) {
-        if (!file) return;
+      function base64ToArrayBuffer(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        return bytes.buffer;
+      }
+
+      async function handleIncomingBuffer(fileName, arrayBuffer) {
         try {
-          const buf = await file.arrayBuffer();
-          const draft = await detectAndParseFile(file.name, buf);
+          const draft = await detectAndParseFile(fileName, arrayBuffer);
           closeLibraryModal();
           openImportModal(draft);
         } catch (err) {
@@ -5788,6 +5900,26 @@
         }
       }
 
+      async function handleIncomingFile(file) {
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          await handleIncomingBuffer(file.name, buf);
+        } catch (err) {
+          showToast(err.message || "琴谱读取失败", "miss");
+        }
+      }
+
+      window.__nocturneConsumeExternalFile = function(fileName, base64) {
+        if (!base64) return;
+        try {
+          const buf = base64ToArrayBuffer(base64);
+          handleIncomingBuffer(fileName || "score.mxl", buf);
+        } catch (_) {
+          showToast("外部曲谱读取失败", "miss");
+        }
+      };
+
       // --- 15.10 Event Wiring for Library, Upload, Import, Bar Range & Drag-Drop ---
       libraryBtn.addEventListener("click", openLibraryModal);
       closeLibraryBtn.addEventListener("click", closeLibraryModal);
@@ -5795,7 +5927,19 @@
         if (e.target === libraryModal) closeLibraryModal();
       });
 
-      const triggerFilePicker = () => {
+      const triggerFilePicker = async () => {
+        if (isNativeApp) {
+          try {
+            const picked = await nativeBridge.pickScoreFile();
+            if (picked && !picked.canceled && picked.base64) {
+              const buf = base64ToArrayBuffer(picked.base64);
+              await handleIncomingBuffer(picked.name || "score.mxl", buf);
+            }
+          } catch (err) {
+            showToast((err && err.message) || "选择曲谱失败", "miss");
+          }
+          return;
+        }
         scoreFileInput.value = "";
         scoreFileInput.click();
       };
@@ -5808,7 +5952,7 @@
       });
 
       refreshSyncedBtn.addEventListener("click", async () => {
-        await loadSyncedManifest();
+        await loadSyncedManifest(true);
         renderLibraryModal();
         showToast(`已刷新同步曲库 (${state.syncedEntries.length} 首)`, "good");
       });
@@ -5995,7 +6139,16 @@
           if (s && s.id && Array.isArray(s.bars)) state.customSongs.set(s.id, s);
         });
       }).catch(() => {});
-      loadSyncedManifest();
+      loadSyncedManifest(false).then(() => {
+        if (isNativeApp && navigator.onLine !== false) {
+          loadSyncedManifest(true).catch(() => {});
+        }
+      });
+      if (Array.isArray(window.__nocturnePendingExternalFiles) && window.__nocturnePendingExternalFiles.length) {
+        const pending = window.__nocturnePendingExternalFiles.splice(0);
+        const last = pending[pending.length - 1];
+        if (last) window.__nocturneConsumeExternalFile(last.name, last.base64);
+      }
     })();
   </script>
 </body>

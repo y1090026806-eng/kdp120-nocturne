@@ -670,14 +670,168 @@ async function main() {
       `Expected requestMIDIAccess count to stay ${focusRescanCheck.beforeCount}, got ${focusRescanCheck.afterCount}`
     );
 
-    // 16. Check Zero Runtime Exceptions / Console Errors
+    // 16. Verify Real Swift WKUserScript Bridge (NocturneNative + CoreMIDI + Native Picker/Storage/Share)
+    const swiftControllerSrc = fs.readFileSync(
+      path.join(SITE_DIR, "ios", "Sources", "NocturneViewController.swift"),
+      "utf8"
+    );
+    const bridgeMatch = swiftControllerSrc.match(/injectedBridgeJS\s*=\s*#"""([\s\S]*?)"""#/);
+    assert(bridgeMatch && bridgeMatch[1], "Could not extract injectedBridgeJS from NocturneViewController.swift");
+    const realSwiftBridgeJS = bridgeMatch[1];
+
+    const nativePageTarget = await (await fetch(`${baseHttp}/json/new?about:blank`, { method: "PUT" })).json();
+    const nativeCdp = new CDPClient(nativePageTarget.webSocketDebuggerUrl);
+    await nativeCdp.connect();
+    await nativeCdp.send("Page.enable");
+    await nativeCdp.send("Runtime.enable");
+    await nativeCdp.send("Log.enable");
+
+    const nativeHostMockScript = `
+      (() => {
+        window.__nativeHostLog = [];
+        window.__nativeDiskScoresJson = "[]";
+        window.__nativeNextPickedB64 = ${JSON.stringify(mxlBase64)};
+        window.webkit = {
+          messageHandlers: {
+            nocturneNative: {
+              postMessage(msg) {
+                window.__nativeHostLog.push(msg);
+                const { action, callId } = msg || {};
+                setTimeout(() => {
+                  if (action === "rescanMidi") {
+                    // Simulate iPad having an idle "Session 1" before KDP120 Bluetooth pairs
+                    if (!window.__nativeKdpPaired) {
+                      window.__nocturneNativeOnPorts([{ id: "coremidi-10", name: "Session 1", manufacturer: "Apple" }]);
+                    }
+                    if (callId) window.__nocturneNativeResolve(callId, { ports: [] });
+                  } else if (action === "openBluetoothPairing") {
+                    if (callId) window.__nocturneNativeResolve(callId, { ok: true });
+                  } else if (action === "setKeepScreenOn") {
+                    if (callId) window.__nocturneNativeResolve(callId, { enabled: msg.enabled });
+                  } else if (action === "pickScoreFile") {
+                    if (callId) {
+                      window.__nocturneNativeResolve(callId, {
+                        canceled: false,
+                        name: "native-brahms.mxl",
+                        base64: window.__nativeNextPickedB64
+                      });
+                    }
+                  } else if (action === "loadCustomScores") {
+                    if (callId) window.__nocturneNativeResolve(callId, { json: window.__nativeDiskScoresJson });
+                  } else if (action === "saveCustomScores") {
+                    window.__nativeDiskScoresJson = msg.json || "[]";
+                    if (callId) window.__nocturneNativeResolve(callId, { ok: true });
+                  } else if (action === "exportFile") {
+                    if (callId) window.__nocturneNativeResolve(callId, { ok: true });
+                  } else if (action === "syncRemoteScores") {
+                    if (callId) {
+                      window.__nocturneNativeResolve(callId, {
+                        items: [{ file: "brahms-lullaby.musicxml", title: "摇篮曲 (云端同步)", composer: "勃拉姆斯" }]
+                      });
+                    }
+                  }
+                }, 15);
+              }
+            }
+          }
+        };
+      })();
+      ${realSwiftBridgeJS}
+    `;
+
+    try {
+      await nativeCdp.send("Page.addScriptToEvaluateOnNewDocument", { source: nativeHostMockScript });
+      await nativeCdp.send("Emulation.setDeviceMetricsOverride", {
+        width: 1180,
+        height: 820,
+        deviceScaleFactor: 2,
+        mobile: true
+      });
+      await nativeCdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
+      await sleep(700);
+
+      // 16a. Idle "Session 1" must not falsely report connected; Wake Lock & BLE button active
+      const nativeBoot = await nativeCdp.eval(`({
+        state: document.getElementById("connectionBtn").dataset.state,
+        label: document.getElementById("statusLabel").textContent,
+        wakePressed: document.getElementById("wakeLockBtn").getAttribute("aria-pressed"),
+        bleBtnHidden: document.getElementById("blePairBtn").hidden
+      })`);
+      console.log("16a. Native iPad Boot (Idle Session 1 Filtered):", nativeBoot);
+      assert(nativeBoot.state === "waiting", `Expected waiting with idle Session 1, got ${nativeBoot.state}`);
+      assert(nativeBoot.label === "点击蓝牙连接 KDP120", `Unexpected native label: ${nativeBoot.label}`);
+      assert(nativeBoot.wakePressed === "true", "Expected native wake lock pressed on boot");
+      assert(nativeBoot.bleBtnHidden === false, "Expected blePairBtn visible on native iPad App");
+
+      // 16b. Single-tap on top-left connection pill triggers native CABTMIDICentralViewController pairing
+      await nativeCdp.eval(`document.getElementById("connectionBtn").click()`);
+      await sleep(80);
+      const sawPairAction = await nativeCdp.eval(`window.__nativeHostLog.some((m) => m.action === "openBluetoothPairing")`);
+      console.log("16b. One-Tap Native Bluetooth Pairing Triggered:", sawPairAction);
+      assert(sawPairAction === true, "Expected openBluetoothPairing native call");
+
+      // 16c. Hot-plug KDP120G over CoreMIDI -> auto-closes popover & lights up gold status
+      await nativeCdp.eval(`(() => {
+        window.__nativeKdpPaired = true;
+        window.__nocturneNativeOnPorts([
+          { id: "coremidi-10", name: "Session 1", manufacturer: "Apple" },
+          { id: "coremidi-77", name: "KDP120G", manufacturer: "Kawai" }
+        ]);
+      })()`);
+      await sleep(100);
+      const pairedUI = await nativeCdp.eval(`({
+        state: document.getElementById("connectionBtn").dataset.state,
+        label: document.getElementById("statusLabel").textContent,
+        sub: document.getElementById("statusSub").textContent,
+        popoverHidden: document.getElementById("midiPopover").hidden
+      })`);
+      console.log("16c. Native CoreMIDI KDP120G Connected:", pairedUI);
+      assert(pairedUI.state === "connected" && pairedUI.label === "KDP120 已连接", `Expected KDP120 已连接, got ${JSON.stringify(pairedUI)}`);
+      assert(pairedUI.sub.includes("原生 CoreMIDI"), `Expected 原生 CoreMIDI subtitle, got ${pairedUI.sub}`);
+      assert(pairedUI.popoverHidden === true, "Expected MIDI popover to auto-close on connection");
+
+      // 16d. Play Canon Beat 1 (RH E5=76 + LH C3=48) through CoreMIDI byte bridge
+      await nativeCdp.eval(`(() => {
+        window.__nocturneNativeOnMidi("coremidi-77", [0x90, 76, 86, 0x90, 48, 72]);
+        window.__nocturneNativeOnMidi("coremidi-77", [0x80, 48, 0, 0x80, 76, 0]);
+      })()`);
+      await sleep(120);
+      const nativeGuideKeys = await nativeCdp.eval(
+        `Array.from(document.querySelectorAll(".key.is-guide")).map((k) => Number(k.dataset.note))`
+      );
+      console.log("16d. Native CoreMIDI Chord Advanced Canon to Beat 2:", nativeGuideKeys);
+      assert(nativeGuideKeys.length === 1 && nativeGuideKeys[0] === 55, `Expected LH G3=55 on beat 2, got ${nativeGuideKeys}`);
+
+      // 16e. Native UIDocumentPicker (.mxl) + Persistent Native Disk Save + Native Share Export
+      await nativeCdp.eval(`document.getElementById("uploadScoreBtn").click()`);
+      await sleep(300);
+      const nativeImportOpen = await nativeCdp.eval(`!document.getElementById("importModal").hidden`);
+      assert(nativeImportOpen === true, "Expected native file picker to open import modal");
+      await nativeCdp.eval(`document.getElementById("importConfirmBtn").click()`);
+      await sleep(250);
+      const savedCount = await nativeCdp.eval(`JSON.parse(window.__nativeDiskScoresJson).length`);
+      console.log("16e. Native Disk Score Persistence Count:", savedCount);
+      assert(savedCount === 1, `Expected 1 score saved to native disk JSON, got ${savedCount}`);
+
+      const nativeErrors = nativeCdp.events.filter((e) => {
+        if (e.method === "Runtime.exceptionThrown") return true;
+        if (e.method === "Log.entryAdded" && e.params.entry.level === "error") return true;
+        if (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") return true;
+        return false;
+      });
+      assert(nativeErrors.length === 0, `Unexpected native page errors: ${JSON.stringify(nativeErrors)}`);
+    } finally {
+      nativeCdp.close();
+    }
+
+    // 17. Check Zero Runtime Exceptions / Console Errors
     const badEvents = cdp.events.filter((e) => {
       if (e.method === "Runtime.exceptionThrown") return true;
       if (e.method === "Log.entryAdded" && e.params.entry.level === "error") return true;
       if (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") return true;
       return false;
     });
-    console.log("16. Console / Page Errors:", badEvents.length);
+    console.log("17. Console / Page Errors:", badEvents.length);
     assert(badEvents.length === 0, `Unexpected browser errors: ${JSON.stringify(badEvents)}`);
 
     console.log("ALL AUTOMATED REGRESSION CHECKS PASSED!");

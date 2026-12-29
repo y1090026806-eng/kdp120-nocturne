@@ -1,0 +1,84 @@
+name: NocturneKDP120
+options:
+  bundleIdPrefix: com.nocturne
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "10.0.0"
+    CURRENT_PROJECT_VERSION: "10"
+    SUPPORTS_MACCATALYST: NO
+targets:
+  NocturneKDP120:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: "夜曲 KDP120"
+        CFBundleName: "$(PRODUCT_NAME)"
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        CFBundleExecutable: "$(EXECUTABLE_NAME)"
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UILaunchScreen:
+          UIColorName: ""
+        NSBluetoothAlwaysUsageDescription: "用于通过蓝牙 MIDI 连接 Kawai KDP120 电钢琴，实时识别琴键与力度。"
+        NSBluetoothPeripheralUsageDescription: "用于通过蓝牙 MIDI 连接 Kawai KDP120 电钢琴，实时识别琴键与力度。"
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "钢琴曲谱文件 (.mxl / .musicxml / .mid / .json)"
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.midi-audio
+              - public.xml
+              - public.json
+              - public.data
+              - public.item
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nocturne.kdp120
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        ENABLE_BITCODE: NO
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework
+      - sdk: CoreMIDI.framework
+      - sdk: CoreAudioKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: UniformTypeIdentifiers.framework
+    postBuildScripts:
+      - name: Bundle WebAssets from Repo Root
+        basedOnDependencyAnalysis: false
+        script: |
+          set -euo pipefail
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/WebAssets"
+          rm -rf "${DEST}"
+          mkdir -p "${DEST}"
+          cp "${SRCROOT}/../index.html" "${DEST}/index.html"
+          cp "${SRCROOT}/../manifest.webmanifest" "${DEST}/manifest.webmanifest"
+          if [ -d "${SRCROOT}/../scores" ]; then
+            cp -R "${SRCROOT}/../scores" "${DEST}/scores"
+          fi
