@@ -1,4 +1,4 @@
-const CACHE_NAME = "nocturne-kdp120-v10";
+const CACHE_NAME = "nocturne-kdp120-app-v1";
 const PRECACHE_ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./scores/manifest.json"];
 
 self.addEventListener("install", (event) => {
