@@ -4,6 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -16,6 +17,12 @@ const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".musicxml": "application/vnd.recordare.musicxml+xml; charset=utf-8",
+  ".mxl": "application/vnd.recordare.musicxml",
+  ".mid": "audio/midi",
+  ".midi": "audio/midi",
   ".txt": "text/plain; charset=utf-8",
   ".png": "image/png"
 };
@@ -156,6 +163,7 @@ async function main() {
       const ports = [];
       window.__mockMidi = {
         ports,
+        requestCount: 0,
         attachPorts() {
           const makePort = (id, name) => ({
             id,
@@ -192,6 +200,7 @@ async function main() {
       };
 
       navigator.requestMIDIAccess = function() {
+        window.__mockMidi.requestCount += 1;
         const access = {
           inputs: forEachOnlyInputs,
           outputs: { forEach() {} },
@@ -351,8 +360,13 @@ async function main() {
     console.log("6. Full 13-Bar Canon Zero-Error Playthrough:", completedP3);
     assert(completedP3.includes("零错音通关"), `Expected 零错音通关, got ${completedP3}`);
 
-    // 7. Test Chopin Nocturne (3/4 Time, Rests & Flat Accidental B♭4)
-    await cdp.eval(`document.querySelector('#songSelector [data-song="nocturne"]').click()`);
+    // 7. Test Chopin Nocturne (3/4 Time, Rests & Flat Accidental B♭4) via Library Modal
+    await cdp.eval(`(() => {
+      document.getElementById("libraryBtn").click();
+    })()`);
+    await sleep(100);
+    await saveShot("v9-library-modal.png");
+    await cdp.eval(`document.querySelector('#libBuiltinList [data-song="nocturne"]').click()`);
     await sleep(120);
     const nocturneHasFlat = await cdp.eval(`document.getElementById("staffSvg").textContent.includes("♭")`);
     console.log("7. Chopin Nocturne Flat (♭) Rendered:", nocturneHasFlat);
@@ -417,14 +431,253 @@ async function main() {
 
     await saveShot("v8-sight-bass-690.png");
 
-    // 10. Check Zero Runtime Exceptions / Console Errors
+    // Return to Guided View (Wait Mode) at 1024x768 for v9.0 Upload, Chords, Ties & Synced Library Tests
+    await setViewport(1024, 768, true);
+    await cdp.eval(`(() => {
+      document.getElementById("tabGuided").click();
+      document.querySelector('#practiceStyleGroup [data-pstyle="wait"]').click();
+    })()`);
+    await sleep(150);
+
+    // 12. Synced Library (scores/manifest.json + brahms-lullaby.musicxml: F Major, 3/4, chords, tie, natural)
+    await cdp.eval(`document.getElementById("libraryBtn").click()`);
+    await sleep(150);
+    const hasSynced = await cdp.eval(`Boolean(document.querySelector('#libSyncedList [data-synced-file="brahms-lullaby.musicxml"]'))`);
+    console.log("12. Synced Library Has brahms-lullaby.musicxml:", hasSynced);
+    assert(hasSynced, "Expected synced brahms-lullaby.musicxml in Library Modal");
+    await cdp.eval(`document.querySelector('#libSyncedList [data-synced-file="brahms-lullaby.musicxml"]').click()`);
+    await sleep(300);
+
+    const brahmsCheck = await cdp.eval(`({
+      title: document.getElementById("currentSongBtnTitle").textContent,
+      hasFlat: document.getElementById("staffSvg").textContent.includes("♭"),
+      hasNatural: document.getElementById("staffSvg").textContent.includes("♮"),
+      tieCount: document.querySelectorAll("#staffSvg .note-tie").length,
+      meter: document.getElementById("footRightInfo").textContent
+    })`);
+    console.log("12b. Brahms Lullaby Engraved (F Major, 3/4, Chords, Tie, Natural):", brahmsCheck);
+    assert(brahmsCheck.hasFlat, "Expected F Major key signature flat");
+    assert(brahmsCheck.hasNatural, "Expected natural accidental in Bar 4 LH");
+    assert(brahmsCheck.tieCount >= 1, `Expected at least 1 rendered tie, got ${brahmsCheck.tieCount}`);
+    await saveShot("v9-brahms-chords-ties.png");
+
+    // Full playthrough of Brahms Lullaby (verifies chord multi-key & tied continuation does NOT need re-strike!)
+    const brahmsDone = await cdp.eval(`(async () => {
+      for (let guard = 0; guard < 120; guard += 1) {
+        if (!document.getElementById("scoreFinish").hidden) {
+          return document.getElementById("finishStats").textContent;
+        }
+        const targets = Array.from(document.querySelectorAll(".key.is-guide")).map((el) => Number(el.dataset.note));
+        if (!targets.length) break;
+        const pkt = [];
+        targets.forEach((m) => pkt.push(0x90, m, 84));
+        window.__mockMidi.sendRaw(1, pkt);
+        const offPkt = [];
+        targets.forEach((m) => offPkt.push(0x80, m, 0));
+        window.__mockMidi.sendRaw(1, offPkt);
+      }
+      return document.getElementById("finishStats").textContent;
+    })()`);
+    console.log("12c. Brahms Full Playthrough (Chords + Tied Note):", brahmsDone);
+    assert(brahmsDone.includes("摇篮曲") && brahmsDone.includes("零错音通关"), `Expected Brahms 零错音通关, got ${brahmsDone}`);
+
+    // 13. Custom Bar Range Loop (2-4)
+    await cdp.eval(`(() => {
+      document.getElementById("barRangeBtn").click();
+      document.getElementById("rangeStartUp").click();
+      document.getElementById("applyBarRangeBtn").click();
+    })()`);
+    await sleep(100);
+    const rangeFoot = await cdp.eval(`document.getElementById("footMetricValue").textContent`);
+    console.log("13. Custom Bar Range Applied (2-4):", rangeFoot);
+    assert(rangeFoot.includes("2 / 4"), `Expected bar range 2 / 4, got ${rangeFoot}`);
+
+    // 14. Binary MIDI (.mid) Upload, Preview, Transpose to C, 16th Double Beams & IndexedDB Persistence
+    await cdp.eval(`(() => {
+      // Build minimal valid SMF Type 1 MIDI: D Major (2#), 4/4, 96 BPM, 2 tracks (RH with 16ths + LH chord)
+      const vlq = (n) => {
+        const out = [n & 0x7f];
+        while ((n >>= 7) > 0) out.unshift((n & 0x7f) | 0x80);
+        return out;
+      };
+      const mkTrack = (evBytes) => {
+        const len = evBytes.length;
+        return [0x4d,0x54,0x72,0x6b, (len>>>24)&255, (len>>>16)&255, (len>>>8)&255, len&255, ...evBytes];
+      };
+      const t0 = mkTrack([
+        0x00, 0xff, 0x51, 0x03, 0x09, 0x89, 0x68, // 625000 us/q = 96 BPM
+        0x00, 0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08, // 4/4
+        0x00, 0xff, 0x59, 0x02, 0x02, 0x00, // D Major (2#)
+        0x00, 0xff, 0x2f, 0x00
+      ]);
+      // RH: 4 sixteenth notes (D5, E5, F#5, G5) + quarter A5
+      const ppq = 480;
+      const s16 = 120;
+      const t1 = mkTrack([
+        0x00, 0xff, 0x03, 0x02, 0x52, 0x48, // "RH"
+        0x00, 0x90, 74, 88, ...vlq(s16), 0x80, 74, 0,
+        0x00, 0x90, 76, 88, ...vlq(s16), 0x80, 76, 0,
+        0x00, 0x90, 78, 88, ...vlq(s16), 0x80, 78, 0,
+        0x00, 0x90, 79, 88, ...vlq(s16), 0x80, 79, 0,
+        0x00, 0x90, 81, 90, ...vlq(ppq), 0x80, 81, 0,
+        0x00, 0xff, 0x2f, 0x00
+      ]);
+      // LH: D3 + A3 half chord
+      const t2 = mkTrack([
+        0x00, 0xff, 0x03, 0x02, 0x4c, 0x48, // "LH"
+        0x00, 0x91, 50, 75, 0x00, 0x91, 57, 75,
+        ...vlq(ppq * 2), 0x81, 50, 0, 0x00, 0x81, 57, 0,
+        0x00, 0xff, 0x2f, 0x00
+      ]);
+      const header = [0x4d,0x54,0x68,0x64, 0,0,0,6, 0,1, 0,3, (ppq>>>8)&255, ppq&255];
+      const u8 = new Uint8Array([...header, ...t0, ...t1, ...t2]);
+      const file = new File([u8], "midi-test-dmajor.mid", { type: "audio/midi" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      const inp = document.getElementById("scoreFileInput");
+      inp.files = dt.files;
+      inp.dispatchEvent(new Event("change"));
+    })()`);
+    await sleep(220);
+
+    const midiPreview = await cdp.eval(`({
+      open: !document.getElementById("importModal").hidden,
+      badges: document.getElementById("importBadges").textContent,
+      tracks: document.querySelectorAll("#importTrackList .track-row").length
+    })`);
+    console.log("14. MIDI Import Preview:", midiPreview);
+    assert(midiPreview.open, "Expected importModal to open for .mid");
+    assert(midiPreview.badges.includes("D 大调 (2♯)"), `Expected D 大调 (2♯), got ${midiPreview.badges}`);
+    assert(midiPreview.tracks === 2, `Expected 2 melodic tracks, got ${midiPreview.tracks}`);
+
+    await cdp.eval(`document.getElementById("transposeToCBtn").click()`);
+    await sleep(80);
+    const transposedBadges = await cdp.eval(`document.getElementById("importBadges").textContent`);
+    console.log("14b. MIDI Transposed to C:", transposedBadges);
+    assert(transposedBadges.includes("C 大调"), `Expected C 大调 after transpose, got ${transposedBadges}`);
+    await saveShot("v9-import-preview.png");
+
+    await cdp.eval(`document.getElementById("importConfirmBtn").click()`);
+    await sleep(250);
+    const beamCount = await cdp.eval(`document.querySelectorAll("#staffSvg .note-beam").length`);
+    console.log("14c. MIDI 16th-Note Double Beams Rendered:", beamCount);
+    assert(beamCount >= 2, `Expected primary + secondary 16th beams (>=2), got ${beamCount}`);
+
+    // Reload page and confirm IndexedDB persistence
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${port}/` });
+    await sleep(900);
+    await cdp.eval(`document.getElementById("libraryBtn").click()`);
+    await sleep(150);
+    const persisted = await cdp.eval(`document.getElementById("libLocalList").textContent.includes("midi-test-dmajor")`);
+    console.log("14d. MIDI Song Persisted in IndexedDB After Reload:", persisted);
+    assert(persisted, "Expected uploaded MIDI song to persist in IndexedDB");
+
+    // Clean up test song via Delete button
+    await cdp.eval(`document.querySelector('#libLocalList .is-danger').click()`);
+    await sleep(150);
+    const deleted = await cdp.eval(`!document.getElementById("libLocalList").textContent.includes("midi-test-dmajor")`);
+    console.log("14e. Local Song Deleted Cleanly:", deleted);
+    assert(deleted, "Expected deleted song to be removed from list");
+    await cdp.eval(`document.getElementById("closeLibraryBtn").click()`);
+
+    // 15. Compressed .mxl (ZIP + Deflate-Raw) Upload Verification
+    function makeZipDeflate(entries) {
+      const localParts = [];
+      const cdParts = [];
+      let offset = 0;
+      for (const { name, data } of entries) {
+        const nameBuf = Buffer.from(name, "utf8");
+        const compBuf = zlib.deflateRawSync(data);
+        const lh = Buffer.alloc(30);
+        lh.writeUInt32LE(0x04034b50, 0);
+        lh.writeUInt16LE(20, 4);
+        lh.writeUInt16LE(0, 6);
+        lh.writeUInt16LE(8, 8); // deflate
+        lh.writeUInt32LE(compBuf.length, 18);
+        lh.writeUInt32LE(data.length, 22);
+        lh.writeUInt16LE(nameBuf.length, 26);
+        localParts.push(lh, nameBuf, compBuf);
+
+        const cd = Buffer.alloc(46);
+        cd.writeUInt32LE(0x02014b50, 0);
+        cd.writeUInt16LE(20, 4);
+        cd.writeUInt16LE(20, 6);
+        cd.writeUInt16LE(8, 10);
+        cd.writeUInt32LE(compBuf.length, 20);
+        cd.writeUInt32LE(data.length, 24);
+        cd.writeUInt16LE(nameBuf.length, 28);
+        cd.writeUInt32LE(offset, 42);
+        cdParts.push(cd, nameBuf);
+
+        offset += lh.length + nameBuf.length + compBuf.length;
+      }
+      const cdSize = cdParts.reduce((a, b) => a + b.length, 0);
+      const eocd = Buffer.alloc(22);
+      eocd.writeUInt32LE(0x06054b50, 0);
+      eocd.writeUInt16LE(entries.length, 8);
+      eocd.writeUInt16LE(entries.length, 10);
+      eocd.writeUInt32LE(cdSize, 12);
+      eocd.writeUInt32LE(offset, 16);
+      return Buffer.concat([...localParts, ...cdParts, eocd]);
+    }
+
+    const brahmsBuf = fs.readFileSync(path.join(SITE_DIR, "scores", "brahms-lullaby.musicxml"));
+    const containerBuf = Buffer.from(
+      `<?xml version="1.0" encoding="UTF-8"?><container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>`,
+      "utf8"
+    );
+    const mxlBase64 = makeZipDeflate([
+      { name: "META-INF/container.xml", data: containerBuf },
+      { name: "score.xml", data: brahmsBuf }
+    ]).toString("base64");
+
+    await cdp.eval(`((b64) => {
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) u8[i] = bin.charCodeAt(i);
+      const file = new File([u8], "test-brahms.mxl", { type: "application/vnd.recordare.musicxml" });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      const inp = document.getElementById("scoreFileInput");
+      inp.files = dt.files;
+      inp.dispatchEvent(new Event("change"));
+    })(${JSON.stringify(mxlBase64)})`);
+    await sleep(300);
+    const mxlCheck = await cdp.eval(`({
+      open: !document.getElementById("importModal").hidden,
+      title: document.getElementById("importTitleInput").value,
+      badges: document.getElementById("importBadges").textContent
+    })`);
+    console.log("15. Compressed .mxl (ZIP + Deflate-Raw) Parsed:", mxlCheck);
+    assert(mxlCheck.open && mxlCheck.title.includes("摇篮曲"), `Expected .mxl import modal for 摇篮曲, got ${JSON.stringify(mxlCheck)}`);
+    await cdp.eval(`document.getElementById("importCancelBtn").click()`);
+
+    // 15b. Window focus with no MIDI ports must NOT re-call requestMIDIAccess()
+    const focusRescanCheck = await cdp.eval(`(async () => {
+      const beforeCount = window.__mockMidi.requestCount;
+      const savedPorts = window.__mockMidi.ports.slice();
+      window.__mockMidi.ports.length = 0;
+      await new Promise((r) => setTimeout(r, 850));
+      window.dispatchEvent(new Event("focus"));
+      await new Promise((r) => setTimeout(r, 500));
+      const afterCount = window.__mockMidi.requestCount;
+      window.__mockMidi.ports.push(...savedPorts);
+      return { beforeCount, afterCount };
+    })()`);
+    console.log("15b. Focus Rescan Does Not Re-request MIDI Permission:", focusRescanCheck);
+    assert(
+      focusRescanCheck.afterCount === focusRescanCheck.beforeCount,
+      `Expected requestMIDIAccess count to stay ${focusRescanCheck.beforeCount}, got ${focusRescanCheck.afterCount}`
+    );
+
+    // 16. Check Zero Runtime Exceptions / Console Errors
     const badEvents = cdp.events.filter((e) => {
       if (e.method === "Runtime.exceptionThrown") return true;
       if (e.method === "Log.entryAdded" && e.params.entry.level === "error") return true;
       if (e.method === "Runtime.consoleAPICalled" && e.params.type === "error") return true;
       return false;
     });
-    console.log("11. Console / Page Errors:", badEvents.length);
+    console.log("16. Console / Page Errors:", badEvents.length);
     assert(badEvents.length === 0, `Unexpected browser errors: ${JSON.stringify(badEvents)}`);
 
     console.log("ALL AUTOMATED REGRESSION CHECKS PASSED!");
